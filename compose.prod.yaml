@@ -7,9 +7,12 @@ services:
     environment:
       SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in .env}
       COOKIE_SECURE: "true"
+      DATABASE_URL: sqlite:////srv/data/croppulse.db
+      RASTER_DIR: /srv/data/rasters
       OPENBLAS_NUM_THREADS: "1"
       GDAL_CACHEMAX: "32"
     ports:
+      # Loopback only: Nginx on the host is the sole public entry point.
       - "127.0.0.1:18080:8000"
     volumes:
       - data:/srv/data
