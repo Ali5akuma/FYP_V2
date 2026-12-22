@@ -1,115 +1,310 @@
 {% extends "base.html" %}
-{% block title %}Add Farm — Crop Pulse{% endblock %}
+{% block title %}Register Parcel — Crop Pulse{% endblock %}
 {% block head %}
 <link rel="stylesheet" href="https://unpkg.com/leaflet-draw@1.0.4/dist/leaflet.draw.css" />
 {% endblock %}
 {% block content %}
-<h1 style="margin-bottom:1rem;">Register a New Farm</h1>
-{% if error %}<div class="alert alert-error">{{ error }}</div>{% endif %}
+<div class="page-header">
+    <div>
+        <div class="breadcrumb">
+            <a href="/">Field Portfolio</a>
+            <span class="breadcrumb-sep">/</span>
+            <span>Register Parcel</span>
+        </div>
+        <h1 class="page-title">Register a New Parcel</h1>
+        <p class="page-subtitle">Define agronomic metadata and draw or import a WGS84 GeoJSON boundary (1 – 1,000 ha).</p>
+    </div>
+    <div class="header-actions">
+        <a href="/" class="btn btn-secondary">Cancel</a>
+    </div>
+</div>
+
+{% if error %}
+<div class="alert alert-error">{{ error }}</div>
+{% endif %}
 
 <form method="post" action="/farms/add" enctype="multipart/form-data" id="farm-form">
-    <div class="card">
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:1rem;">
-            <div class="form-group">
-                <label for="name">Farm Name</label>
-                <input type="text" name="name" id="name" required placeholder="e.g. North Field">
+    <div class="workbench-grid">
+        <div>
+            <div class="surface">
+                <div class="surface-header">
+                    <div class="surface-title">1. Parcel Metadata</div>
+                </div>
+                <div class="surface-body">
+                    <div class="form-group">
+                        <label class="form-label" for="name">Parcel Name</label>
+                        <input class="form-input" type="text" name="name" id="name" required placeholder="e.g. North Pivot Block A">
+                    </div>
+                    <div class="form-grid-2">
+                        <div class="form-group">
+                            <label class="form-label" for="crop_type">Crop Type</label>
+                            <select class="form-select" name="crop_type" id="crop_type" required>
+                                <option value="">Select crop…</option>
+                                <option value="wheat">Wheat</option>
+                                <option value="rice">Rice</option>
+                                <option value="cotton">Cotton</option>
+                                <option value="sugarcane">Sugarcane</option>
+                                <option value="maize">Maize</option>
+                                <option value="other">Other</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label" for="planting_date">Planting Date</label>
+                            <input class="form-input mono" type="date" name="planting_date" id="planting_date" required>
+                        </div>
+                    </div>
+                </div>
             </div>
-            <div class="form-group">
-                <label for="crop_type">Crop Type</label>
-                <select name="crop_type" id="crop_type" required>
-                    <option value="">Select...</option>
-                    <option value="wheat">Wheat</option>
-                    <option value="rice">Rice</option>
-                    <option value="cotton">Cotton</option>
-                    <option value="sugarcane">Sugarcane</option>
-                    <option value="maize">Maize</option>
-                    <option value="other">Other</option>
-                </select>
+
+            <div class="surface">
+                <div class="surface-header">
+                    <div class="surface-title">2. Boundary Geometry</div>
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="loadDemoBoundary()">Load Demo Boundary</button>
+                </div>
+                <div class="surface-body">
+                    <input type="hidden" name="boundary_geojson" id="boundary_geojson">
+
+                    <label class="dropzone" id="dropzone" for="geojson-upload">
+                        <input type="file" name="boundary_file" accept=".geojson,.json" style="display:none;" id="geojson-upload">
+                        <div class="dropzone-title">Drop GeoJSON file or click to browse</div>
+                        <div class="dropzone-hint" id="upload-status">Supports Polygon, Feature, or FeatureCollection (.geojson, .json)</div>
+                    </label>
+
+                    <div style="margin-top:0.9rem; padding-top:0.85rem; border-top:1px solid var(--border);">
+                        <div class="telemetry-kv">
+                            <span>Geometry Status</span>
+                            <span id="geom-status" style="color:var(--ink-muted);">Awaiting polygon</span>
+                        </div>
+                        <div class="telemetry-kv">
+                            <span>Estimated Area</span>
+                            <span id="geom-area">—</span>
+                        </div>
+                        <div class="telemetry-kv">
+                            <span>Vertices</span>
+                            <span id="geom-vertices">—</span>
+                        </div>
+                    </div>
+                </div>
             </div>
+
+            <button type="submit" class="btn btn-primary btn-lg btn-block">
+                Register Parcel
+            </button>
         </div>
-        <div class="form-group">
-            <label for="planting_date">Planting Date</label>
-            <input type="date" name="planting_date" id="planting_date" required>
+
+        <div class="surface" style="margin-bottom:0;">
+            <div class="surface-header">
+                <div>
+                    <div class="surface-title">Interactive Boundary Canvas</div>
+                    <div class="surface-caption">Use the polygon tool on the left of the map, or drop a GeoJSON file.</div>
+                </div>
+                <div style="display:flex; align-items:center; gap:0.5rem;">
+                    <div class="segmented">
+                        <button type="button" class="seg-btn active" id="add-sat" onclick="setAddBase('sat')">Satellite</button>
+                        <button type="button" class="seg-btn" id="add-osm" onclick="setAddBase('osm')">Street</button>
+                    </div>
+                    <button type="button" class="btn btn-ghost btn-sm" onclick="clearBoundary()">Clear</button>
+                </div>
+            </div>
+            <div class="surface-body" style="padding:0.85rem;">
+                <div class="map-frame">
+                    <div id="map" style="height:540px;"></div>
+                    <div class="map-coords-chip" id="add-coords">Move cursor over map</div>
+                </div>
+            </div>
         </div>
     </div>
-
-    <div class="card">
-        <h3 style="margin-bottom:0.5rem;">Farm Boundary</h3>
-        <p style="font-size:0.85rem; color:var(--muted); margin-bottom:0.75rem;">
-            Draw a polygon on the map below, or upload a GeoJSON file. Area must be between 1 and 1,000 hectares.
-        </p>
-        <div id="map" style="height:450px;"></div>
-        <input type="hidden" name="boundary_geojson" id="boundary_geojson">
-        <div style="margin-top:0.75rem;">
-            <label class="btn btn-sm" style="background:var(--info); color:#fff; cursor:pointer;">
-                Upload GeoJSON
-                <input type="file" name="boundary_file" accept=".geojson,.json" style="display:none;" id="geojson-upload">
-            </label>
-            <span id="upload-status" style="margin-left:0.5rem; font-size:0.85rem; color:var(--muted);"></span>
-        </div>
-    </div>
-
-    <button type="submit" class="btn btn-primary" style="width:100%; padding:0.75rem; font-size:1rem;">
-        Register Farm
-    </button>
 </form>
 {% endblock %}
 
 {% block scripts %}
 <script src="https://unpkg.com/leaflet-draw@1.0.4/dist/leaflet.draw.js"></script>
 <script>
-const map = L.map('map').setView([30.5, 72.0], 8);
-L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+const satTiles = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+    attribution: '&copy; Esri'
+});
+const osmTiles = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
     attribution: '&copy; OpenStreetMap contributors'
-}).addTo(map);
+});
+
+const map = L.map('map').setView([30.406, 72.0575], 12);
+satTiles.addTo(map);
 
 const drawnItems = new L.FeatureGroup();
 map.addLayer(drawnItems);
 
+const polyStyle = { color: '#F6F4EF', weight: 2.5, fillColor: '#2A6F4E', fillOpacity: 0.3 };
+
 const drawControl = new L.Control.Draw({
     draw: {
-        polygon: { allowIntersection: false, showArea: true },
+        polygon: { allowIntersection: false, showArea: true, shapeOptions: polyStyle },
         polyline: false, circle: false, rectangle: false, marker: false, circlemarker: false,
     },
     edit: { featureGroup: drawnItems }
 });
 map.addControl(drawControl);
 
+function setAddBase(mode) {
+    if (mode === 'sat') {
+        map.removeLayer(osmTiles);
+        satTiles.addTo(map);
+    } else {
+        map.removeLayer(satTiles);
+        osmTiles.addTo(map);
+    }
+    document.getElementById('add-sat').classList.toggle('active', mode === 'sat');
+    document.getElementById('add-osm').classList.toggle('active', mode === 'osm');
+}
+
+// Geodesic ring area estimate (hectares) for live client feedback
+function ringAreaHa(ring) {
+    if (!ring || ring.length < 4) return 0;
+    const R = 6378137;
+    let area = 0;
+    for (let i = 0; i < ring.length - 1; i++) {
+        const p1 = ring[i], p2 = ring[i + 1];
+        const rad = Math.PI / 180;
+        area += (p2[0] - p1[0]) * rad * (2 + Math.sin(p1[1] * rad) + Math.sin(p2[1] * rad));
+    }
+    return Math.abs(area * R * R / 2) / 10000;
+}
+
+function extractPolygon(obj) {
+    if (!obj) return null;
+    if (obj.type === 'FeatureCollection' && obj.features && obj.features.length) return obj.features[0].geometry;
+    if (obj.type === 'Feature') return obj.geometry;
+    return obj;
+}
+
+function updateTelemetry(geojsonObj) {
+    const statusEl = document.getElementById('geom-status');
+    const areaEl = document.getElementById('geom-area');
+    const vertEl = document.getElementById('geom-vertices');
+
+    const geom = extractPolygon(geojsonObj);
+    if (!geom || geom.type !== 'Polygon' || !geom.coordinates || !geom.coordinates[0]) {
+        statusEl.textContent = 'Invalid (Polygon required)';
+        statusEl.style.color = 'var(--sev-high)';
+        areaEl.textContent = '—';
+        vertEl.textContent = '—';
+        return;
+    }
+
+    const ring = geom.coordinates[0];
+    const ha = ringAreaHa(ring);
+    const verts = Math.max(0, ring.length - 1);
+    areaEl.textContent = ha.toFixed(2) + ' ha';
+    vertEl.textContent = verts + ' pts';
+
+    if (ha < 1.0 || ha > 1000.0) {
+        statusEl.textContent = 'Out of range (1–1,000 ha)';
+        statusEl.style.color = 'var(--sev-mod)';
+    } else {
+        statusEl.textContent = 'Valid WGS84 Polygon';
+        statusEl.style.color = 'var(--sev-none)';
+    }
+}
+
+function applyGeoJSON(geojsonObj, sourceLabel) {
+    drawnItems.clearLayers();
+    const layer = L.geoJSON(geojsonObj, { style: polyStyle });
+    layer.eachLayer(l => drawnItems.addLayer(l));
+    if (drawnItems.getLayers().length > 0) {
+        map.fitBounds(drawnItems.getBounds(), { padding: [36, 36] });
+    }
+    document.getElementById('boundary_geojson').value = JSON.stringify(geojsonObj);
+    if (sourceLabel) {
+        document.getElementById('upload-status').textContent = sourceLabel;
+    }
+    updateTelemetry(geojsonObj);
+}
+
+function clearBoundary() {
+    drawnItems.clearLayers();
+    document.getElementById('boundary_geojson').value = '';
+    document.getElementById('geojson-upload').value = '';
+    document.getElementById('upload-status').textContent = 'Supports Polygon, Feature, or FeatureCollection (.geojson, .json)';
+    document.getElementById('geom-status').textContent = 'Awaiting polygon';
+    document.getElementById('geom-status').style.color = 'var(--ink-muted)';
+    document.getElementById('geom-area').textContent = '—';
+    document.getElementById('geom-vertices').textContent = '—';
+}
+
+function loadDemoBoundary() {
+    const demo = {
+        type: 'Polygon',
+        coordinates: [[
+            [72.0500, 30.4000],
+            [72.0650, 30.4000],
+            [72.0650, 30.4120],
+            [72.0500, 30.4120],
+            [72.0500, 30.4000]
+        ]]
+    };
+    applyGeoJSON(demo, 'Loaded: demo_boundary.geojson (Punjab Demo Block)');
+    const nameInput = document.getElementById('name');
+    if (nameInput && !nameInput.value.trim()) nameInput.value = 'Khanewal Demo Block';
+    const cropSelect = document.getElementById('crop_type');
+    if (cropSelect && !cropSelect.value) cropSelect.value = 'wheat';
+    const dateInput = document.getElementById('planting_date');
+    if (dateInput && !dateInput.value) dateInput.value = new Date().toISOString().slice(0, 10);
+}
+
 map.on(L.Draw.Event.CREATED, function(e) {
     drawnItems.clearLayers();
     drawnItems.addLayer(e.layer);
-    document.getElementById('boundary_geojson').value = JSON.stringify(e.layer.toGeoJSON().geometry);
+    const geom = e.layer.toGeoJSON().geometry;
+    document.getElementById('boundary_geojson').value = JSON.stringify(geom);
+    document.getElementById('upload-status').textContent = 'Captured from interactive map canvas';
+    updateTelemetry(geom);
 });
 
 map.on(L.Draw.Event.EDITED, function() {
     const layers = drawnItems.getLayers();
     if (layers.length > 0) {
-        document.getElementById('boundary_geojson').value = JSON.stringify(layers[0].toGeoJSON().geometry);
+        const geom = layers[0].toGeoJSON().geometry;
+        document.getElementById('boundary_geojson').value = JSON.stringify(geom);
+        updateTelemetry(geom);
     }
 });
 
 map.on(L.Draw.Event.DELETED, function() {
-    document.getElementById('boundary_geojson').value = '';
+    clearBoundary();
 });
 
-document.getElementById('geojson-upload').addEventListener('change', function(e) {
-    const file = e.target.files[0];
+map.on('mousemove', e => {
+    document.getElementById('add-coords').textContent =
+        e.latlng.lat.toFixed(5) + '° N, ' + e.latlng.lng.toFixed(5) + '° E';
+});
+
+function handleGeoJSONFile(file) {
     if (!file) return;
     const reader = new FileReader();
     reader.onload = function(ev) {
         try {
-            const geojson = JSON.parse(ev.target.result);
-            drawnItems.clearLayers();
-            const layer = L.geoJSON(geojson);
-            layer.eachLayer(l => drawnItems.addLayer(l));
-            map.fitBounds(drawnItems.getBounds());
-            document.getElementById('boundary_geojson').value = ev.target.result;
-            document.getElementById('upload-status').textContent = 'Loaded: ' + file.name;
+            const parsed = JSON.parse(ev.target.result);
+            applyGeoJSON(parsed, 'Loaded: ' + file.name);
         } catch (err) {
-            document.getElementById('upload-status').textContent = 'Error: Invalid GeoJSON';
+            document.getElementById('upload-status').textContent = 'Error: Invalid JSON format';
+            document.getElementById('geom-status').textContent = 'Parse error';
+            document.getElementById('geom-status').style.color = 'var(--sev-high)';
         }
     };
     reader.readAsText(file);
+}
+
+document.getElementById('geojson-upload').addEventListener('change', e => handleGeoJSONFile(e.target.files[0]));
+
+const dz = document.getElementById('dropzone');
+dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('drag-over'); });
+dz.addEventListener('dragleave', () => dz.classList.remove('drag-over'));
+dz.addEventListener('drop', e => {
+    e.preventDefault();
+    dz.classList.remove('drag-over');
+    if (e.dataTransfer.files && e.dataTransfer.files.length) {
+        document.getElementById('geojson-upload').files = e.dataTransfer.files;
+        handleGeoJSONFile(e.dataTransfer.files[0]);
+    }
 });
 </script>
 {% endblock %}

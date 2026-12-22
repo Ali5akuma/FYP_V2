@@ -1,68 +1,205 @@
 {% extends "base.html" %}
 {% block title %}{{ farm.name }} — Crop Pulse{% endblock %}
 {% block content %}
-<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem;">
+{% set latest_obs = (farm.observations | last) if farm.observations else None %}
+
+<div class="page-header">
     <div>
-        <h1>{{ farm.name }}</h1>
-        <div class="farm-meta">
-            <span>Crop: {{ farm.crop_type }}</span>
-            <span>Area: {{ farm.area_ha | round(2) }} ha</span>
-            <span>Planted: {{ farm.planting_date }}</span>
+        <div class="breadcrumb">
+            <a href="/">Field Portfolio</a>
+            <span class="breadcrumb-sep">/</span>
+            <span>{{ farm.name }}</span>
+        </div>
+        <div style="display:flex; align-items:center; gap:0.65rem; flex-wrap:wrap;">
+            <h1 class="page-title">{{ farm.name }}</h1>
+            <span class="pill">{{ farm.crop_type }}</span>
+        </div>
+        <div class="meta-strip">
+            <span class="meta-item"><span class="meta-label">Area</span> <strong class="mono">{{ '%.2f' % farm.area_ha }} ha</strong></span>
+            <span class="meta-item"><span class="meta-label">Planted</span> <strong class="mono">{{ farm.planting_date }}</strong></span>
+            <span class="meta-item"><span class="meta-label">Zones</span> <strong class="mono">{{ farm.zones | length }}</strong></span>
+            <span class="meta-item"><span class="meta-label">Observations</span> <strong class="mono">{{ farm.observations | length }}</strong></span>
         </div>
     </div>
-    <div style="display:flex; gap:0.5rem;">
+
+    <div class="header-actions">
+        {% if farm.observations %}
+        <a href="/analysis/{{ farm.id }}/results" class="btn btn-secondary">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+            Inspect Latest Results
+        </a>
+        {% endif %}
         <form method="post" action="/analysis/{{ farm.id }}/run" id="analyze-form">
-            <button type="submit" class="btn btn-primary" id="analyze-btn" onclick="this.disabled=true; this.textContent='Analyzing...'; this.form.submit();">
-                Run Analysis
+            <button type="submit" class="btn btn-primary" id="analyze-btn" onclick="startAnalysis(this)">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polygon points="10 8 16 12 10 16 10 8"></polygon></svg>
+                Run Satellite Analysis
             </button>
         </form>
-        {% if farm.observations %}
-        <a href="/analysis/{{ farm.id }}/results" class="btn" style="background:var(--info); color:#fff;">View Latest Results</a>
-        {% endif %}
     </div>
 </div>
 
-<div class="card">
-    <h3 style="margin-bottom:0.5rem;">Farm Boundary</h3>
-    <div id="map"></div>
+<div class="progress-banner" id="progress-banner">
+    <div class="spinner"></div>
+    <div>
+        <div style="font-weight:600; font-size:0.9rem;">Running Sentinel-2 L2A Processing Pipeline</div>
+        <div class="mono" style="font-size:0.75rem; color:rgba(246,244,239,0.72); margin-top:2px;">
+            Querying STAC catalog · Fetching B04/B08/B11/SCL bands · Computing zone NDVI &amp; NDWI anomalies…
+        </div>
+    </div>
 </div>
 
-<div class="card">
-    <h3>Analysis History</h3>
+<div class="kpi-strip">
+    <div class="kpi-cell">
+        <span class="kpi-label">Parcel Area</span>
+        <span class="kpi-value accent">{{ '%.2f' % farm.area_ha }} <span style="font-size:0.88rem; font-weight:500;">ha</span></span>
+        <span class="kpi-sub">WGS84 geodesic</span>
+    </div>
+    <div class="kpi-cell">
+        <span class="kpi-label">Grid Zones</span>
+        <span class="kpi-value">{{ farm.zones | length }}</span>
+        <span class="kpi-sub">100m resolution grid</span>
+    </div>
+    <div class="kpi-cell">
+        <span class="kpi-label">Total Passes</span>
+        <span class="kpi-value">{{ farm.acquisitions | length }}</span>
+        <span class="kpi-sub">Logged acquisitions</span>
+    </div>
+    <div class="kpi-cell">
+        <span class="kpi-label">Latest Valid Pixels</span>
+        <span class="kpi-value">
+            {% if latest_obs and latest_obs.valid_pixel_ratio is not none %}
+                {{ '%.1f' % (latest_obs.valid_pixel_ratio * 100) }}%
+            {% else %}
+                —
+            {% endif %}
+        </span>
+        <span class="kpi-sub">Cloud-free coverage</span>
+    </div>
+</div>
+
+<div class="surface">
+    <div class="surface-header">
+        <div>
+            <div class="surface-title">Parcel Boundary</div>
+            <div class="surface-caption">Registered GeoJSON perimeter overlaid on high-resolution imagery.</div>
+        </div>
+        <div class="segmented">
+            <button type="button" class="seg-btn active" id="detail-sat" onclick="setDetailBase('sat')">Satellite</button>
+            <button type="button" class="seg-btn" id="detail-osm" onclick="setDetailBase('osm')">Street</button>
+        </div>
+    </div>
+    <div class="surface-body" style="padding:0.85rem;">
+        <div class="map-frame">
+            <div id="map" style="height:400px;"></div>
+            <div class="map-coords-chip" id="detail-coords">Move cursor over map</div>
+        </div>
+    </div>
+</div>
+
+<div class="surface">
+    <div class="surface-header">
+        <div>
+            <div class="surface-title">Satellite Acquisition History</div>
+            <div class="surface-caption">Chronological log of Sentinel-2 scene searches and processing runs.</div>
+        </div>
+    </div>
     {% if farm.acquisitions %}
-    <table>
-        <thead>
-            <tr><th>Date</th><th>Scene ID</th><th>Cloud Cover</th><th>Status</th><th>Outcome</th></tr>
-        </thead>
-        <tbody>
-            {% for acq in farm.acquisitions | reverse %}
-            <tr>
-                <td>{{ acq.created_at.strftime('%Y-%m-%d %H:%M') if acq.created_at else '—' }}</td>
-                <td style="font-size:0.8rem;">{{ acq.scene_id[:40] }}{% if acq.scene_id|length > 40 %}...{% endif %}</td>
-                <td>{{ '%.1f%%' % acq.cloud_cover if acq.cloud_cover is not none else '—' }}</td>
-                <td><span class="severity-badge severity-{{ 'NO_STRESS' if acq.status == 'COMPLETED' else 'HIGH' if acq.status == 'FAILED' else 'UNDETERMINED' }}">{{ acq.status }}</span></td>
-                <td style="font-size:0.85rem;">{{ acq.outcome or '—' }}</td>
-            </tr>
-            {% endfor %}
-        </tbody>
-    </table>
+    <div class="table-wrap">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Timestamp</th>
+                    <th>Scene Identifier</th>
+                    <th>Cloud Cover</th>
+                    <th>Status</th>
+                    <th>Outcome</th>
+                    <th style="text-align:right;">Report</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for acq in farm.acquisitions | reverse %}
+                <tr>
+                    <td class="mono" style="white-space:nowrap; color:var(--ink-secondary);">
+                        {{ acq.created_at.strftime('%Y-%m-%d %H:%M') if acq.created_at else '—' }}
+                    </td>
+                    <td class="mono" style="font-size:0.76rem;" title="{{ acq.scene_id }}">
+                        {{ acq.scene_id[:38] }}{% if acq.scene_id|length > 38 %}…{% endif %}
+                    </td>
+                    <td class="mono">
+                        {% if acq.cloud_cover is not none %}
+                        <div class="metric-bar-cell">
+                            <span>{{ '%.1f%%' % acq.cloud_cover }}</span>
+                            <span class="micro-bar"><span class="micro-bar-fill" style="width:{{ [acq.cloud_cover, 100] | min }}%; background:var(--ink-muted);"></span></span>
+                        </div>
+                        {% else %}—{% endif %}
+                    </td>
+                    <td>
+                        <span class="severity-badge severity-{{ acq.status }}">{{ acq.status }}</span>
+                    </td>
+                    <td style="font-size:0.8rem; color:var(--ink-secondary); max-width:300px;">
+                        {{ acq.outcome or '—' }}
+                    </td>
+                    <td style="text-align:right;">
+                        {% if acq.observations %}
+                            <a href="/analysis/{{ farm.id }}/results?obs_id={{ acq.observations[0].id }}" class="btn btn-secondary btn-sm">Open →</a>
+                        {% else %}
+                            <span style="color:var(--ink-faint); font-size:0.78rem;">—</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
     {% else %}
-    <p style="color:var(--muted);">No analyses run yet. Click "Run Analysis" to get started.</p>
+    <div class="empty-state" style="padding:2.5rem 1.5rem;">
+        <div class="empty-title">No satellite passes processed yet</div>
+        <p class="empty-desc">Click <strong>Run Satellite Analysis</strong> above to query Microsoft Planetary Computer for the clearest recent Sentinel-2 scene.</p>
+    </div>
     {% endif %}
 </div>
 {% endblock %}
 
 {% block scripts %}
 <script>
+function startAnalysis(btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner" style="width:14px;height:14px;border-width:2px;"></span> Analyzing…';
+    document.getElementById('progress-banner').classList.add('active');
+    btn.form.submit();
+}
+
 const boundary = {{ farm.boundary_geojson | safe }};
-const map = L.map('map').setView([0, 0], 2);
-L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+const satLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+    attribution: '&copy; Esri'
+});
+const osmLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
     attribution: '&copy; OpenStreetMap contributors'
-}).addTo(map);
+});
+
+const map = L.map('map').setView([0, 0], 2);
+satLayer.addTo(map);
 
 const layer = L.geoJSON(boundary, {
-    style: { color: '#2d6a4f', weight: 2, fillOpacity: 0.15 }
+    style: { color: '#F6F4EF', weight: 2.5, dashArray: '6 4', fillColor: '#2A6F4E', fillOpacity: 0.22 }
 }).addTo(map);
-map.fitBounds(layer.getBounds(), { padding: [30, 30] });
+map.fitBounds(layer.getBounds(), { padding: [36, 36] });
+
+map.on('mousemove', e => {
+    document.getElementById('detail-coords').textContent =
+        e.latlng.lat.toFixed(5) + '° N, ' + e.latlng.lng.toFixed(5) + '° E';
+});
+
+function setDetailBase(mode) {
+    if (mode === 'sat') {
+        map.removeLayer(osmLayer);
+        satLayer.addTo(map);
+    } else {
+        map.removeLayer(satLayer);
+        osmLayer.addTo(map);
+    }
+    document.getElementById('detail-sat').classList.toggle('active', mode === 'sat');
+    document.getElementById('detail-osm').classList.toggle('active', mode === 'osm');
+}
 </script>
 {% endblock %}

@@ -1,28 +1,231 @@
 {% extends "base.html" %}
-{% block title %}Dashboard — Crop Pulse{% endblock %}
+{% block title %}Field Portfolio — Crop Pulse{% endblock %}
 {% block content %}
-<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1.5rem;">
-    <h1>My Farms</h1>
-    <a href="/farms/add" class="btn btn-primary">+ Add Farm</a>
+{% set ns = namespace(total_area=0.0, completed_scans=0, total_zones=0) %}
+{% for f in farms %}
+    {% set ns.total_area = ns.total_area + (f.area_ha or 0) %}
+    {% set ns.total_zones = ns.total_zones + (f.zones | length) %}
+    {% for acq in f.acquisitions %}
+        {% if acq.status == 'COMPLETED' %}
+            {% set ns.completed_scans = ns.completed_scans + 1 %}
+        {% endif %}
+    {% endfor %}
+{% endfor %}
+
+<div class="page-header">
+    <div>
+        <div class="breadcrumb"><span>Workspace</span><span class="breadcrumb-sep">/</span><span>Field Portfolio</span></div>
+        <h1 class="page-title">Field Portfolio</h1>
+        <p class="page-subtitle">Registered agricultural parcels and Sentinel-2 stress monitoring status.</p>
+    </div>
+    <div class="header-actions">
+        <a href="/farms/add" class="btn btn-primary">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+            Register Parcel
+        </a>
+    </div>
+</div>
+
+<div class="kpi-strip">
+    <div class="kpi-cell">
+        <span class="kpi-label">Registered Parcels</span>
+        <span class="kpi-value">{{ farms | length }}</span>
+        <span class="kpi-sub">Active boundaries</span>
+    </div>
+    <div class="kpi-cell">
+        <span class="kpi-label">Monitored Area</span>
+        <span class="kpi-value accent">{{ '%.1f' % ns.total_area }} <span style="font-size:0.9rem; font-weight:500;">ha</span></span>
+        <span class="kpi-sub">Geodesic WGS84</span>
+    </div>
+    <div class="kpi-cell">
+        <span class="kpi-label">Completed Scans</span>
+        <span class="kpi-value">{{ ns.completed_scans }}</span>
+        <span class="kpi-sub">Sentinel-2 L2A passes</span>
+    </div>
+    <div class="kpi-cell">
+        <span class="kpi-label">Diagnostic Zones</span>
+        <span class="kpi-value">{{ ns.total_zones }}</span>
+        <span class="kpi-sub">100m spatial cells</span>
+    </div>
 </div>
 
 {% if farms %}
-<div class="farm-grid">
-    {% for farm in farms %}
-    <div class="card farm-card" onclick="location.href='/farms/{{ farm.id }}'">
-        <h3>{{ farm.name }}</h3>
-        <div class="farm-meta">
-            <span>{{ farm.crop_type }}</span>
-            <span>{{ farm.area_ha | round(1) }} ha</span>
-            <span>Planted: {{ farm.planting_date }}</span>
+<div class="surface">
+    <div class="surface-header">
+        <div>
+            <div class="surface-title">Spatial Overview</div>
+            <div class="surface-caption">Click any parcel polygon to inspect boundary telemetry and satellite history.</div>
+        </div>
+        <div class="segmented">
+            <button type="button" class="seg-btn active" id="base-sat" onclick="setPortfolioBase('sat')">Satellite</button>
+            <button type="button" class="seg-btn" id="base-map" onclick="setPortfolioBase('map')">Terrain</button>
         </div>
     </div>
-    {% endfor %}
+    <div class="surface-body" style="padding:0.85rem;">
+        <div class="map-frame">
+            <div id="portfolio-map"></div>
+            <div class="map-coords-chip" id="portfolio-coords">Hover map for coordinates</div>
+        </div>
+    </div>
+</div>
+
+<div class="surface">
+    <div class="surface-header">
+        <div>
+            <div class="surface-title">Parcel Directory</div>
+            <div class="surface-caption"><span id="visible-count">{{ farms | length }}</span> of {{ farms | length }} parcels shown</div>
+        </div>
+        <div class="search-wrap">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+            <input type="text" class="search-input" id="parcel-search" placeholder="Filter by name or crop…">
+        </div>
+    </div>
+    <div class="table-wrap">
+        <table class="data-table" id="parcel-table">
+            <thead>
+                <tr>
+                    <th>Parcel</th>
+                    <th>Crop</th>
+                    <th>Area</th>
+                    <th>Planted</th>
+                    <th>Latest Scan</th>
+                    <th style="text-align:right;">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for farm in farms %}
+                {% set latest_acq = (farm.acquisitions | last) if farm.acquisitions else None %}
+                <tr class="clickable-row parcel-row"
+                    data-search="{{ (farm.name ~ ' ' ~ farm.crop_type) | lower }}"
+                    onclick="if(!event.target.closest('a')) location.href='/farms/{{ farm.id }}'">
+                    <td>
+                        <div style="font-weight:600; color:var(--ink-primary);">{{ farm.name }}</div>
+                        <div class="mono" style="font-size:0.72rem; color:var(--ink-muted);">ID #{{ '%03d' % farm.id }} · {{ farm.zones | length }} zones</div>
+                    </td>
+                    <td><span class="pill">{{ farm.crop_type }}</span></td>
+                    <td class="mono">{{ '%.2f' % farm.area_ha }} ha</td>
+                    <td class="mono" style="color:var(--ink-secondary);">{{ farm.planting_date }}</td>
+                    <td>
+                        {% if latest_acq %}
+                            <span class="severity-badge severity-{{ latest_acq.status }}">{{ latest_acq.status }}</span>
+                        {% else %}
+                            <span class="severity-badge severity-UNDETERMINED">NO SCANS</span>
+                        {% endif %}
+                    </td>
+                    <td style="text-align:right; white-space:nowrap;">
+                        {% if farm.observations %}
+                            <a href="/analysis/{{ farm.id }}/results" class="btn btn-secondary btn-sm">Results</a>
+                        {% endif %}
+                        <a href="/farms/{{ farm.id }}" class="btn btn-ghost btn-sm">Inspect →</a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
 </div>
 {% else %}
-<div class="card" style="text-align:center; padding:3rem;">
-    <p style="color:var(--muted); margin-bottom:1rem;">No farms registered yet.</p>
-    <a href="/farms/add" class="btn btn-primary">Register Your First Farm</a>
+<div class="surface">
+    <div class="empty-state">
+        <div class="empty-icon">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
+                <polyline points="2 17 12 22 22 17"></polyline>
+                <polyline points="2 12 12 17 22 12"></polyline>
+            </svg>
+        </div>
+        <h2 class="empty-title">No agricultural parcels registered</h2>
+        <p class="empty-desc">
+            Draw a farm boundary on satellite imagery or upload a GeoJSON polygon to run your first Sentinel-2 stress analysis.
+        </p>
+        <a href="/farms/add" class="btn btn-primary">Register Your First Parcel</a>
+    </div>
 </div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+{% if farms %}
+<script>
+const portfolioFarms = [
+    {% for farm in farms %}
+    {
+        id: {{ farm.id }},
+        name: {{ farm.name | tojson }},
+        crop: {{ farm.crop_type | tojson }},
+        area: {{ farm.area_ha | round(2) }},
+        boundary: {{ farm.boundary_geojson | safe }}
+    }{% if not loop.last %},{% endif %}
+    {% endfor %}
+];
+
+const satLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+    attribution: '&copy; Esri'
+});
+const osmLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '&copy; OpenStreetMap contributors'
+});
+
+const pMap = L.map('portfolio-map', { zoomControl: true }).setView([30.4, 72.06], 9);
+satLayer.addTo(pMap);
+
+const group = L.featureGroup().addTo(pMap);
+
+portfolioFarms.forEach(f => {
+    try {
+        const layer = L.geoJSON(f.boundary, {
+            style: {
+                color: '#F6F4EF',
+                weight: 2.2,
+                fillColor: '#2A6F4E',
+                fillOpacity: 0.32
+            }
+        });
+        layer.bindTooltip(
+            '<strong>' + f.name + '</strong><br><span style="font-family:var(--font-mono);font-size:11px;">' + f.crop + ' · ' + f.area.toFixed(2) + ' ha</span>',
+            { sticky: true }
+        );
+        layer.on('mouseover', () => layer.setStyle({ fillOpacity: 0.52, weight: 3 }));
+        layer.on('mouseout', () => layer.setStyle({ fillOpacity: 0.32, weight: 2.2 }));
+        layer.on('click', () => { location.href = '/farms/' + f.id; });
+        layer.addTo(group);
+    } catch (e) {}
+});
+
+if (group.getLayers().length > 0) {
+    pMap.fitBounds(group.getBounds(), { padding: [36, 36], maxZoom: 15 });
+}
+
+pMap.on('mousemove', e => {
+    document.getElementById('portfolio-coords').textContent =
+        e.latlng.lat.toFixed(5) + '° N, ' + e.latlng.lng.toFixed(5) + '° E';
+});
+
+function setPortfolioBase(mode) {
+    if (mode === 'sat') {
+        pMap.removeLayer(osmLayer);
+        satLayer.addTo(pMap);
+    } else {
+        pMap.removeLayer(satLayer);
+        osmLayer.addTo(pMap);
+    }
+    document.getElementById('base-sat').classList.toggle('active', mode === 'sat');
+    document.getElementById('base-map').classList.toggle('active', mode === 'map');
+}
+
+const searchEl = document.getElementById('parcel-search');
+if (searchEl) {
+    searchEl.addEventListener('input', () => {
+        const q = searchEl.value.trim().toLowerCase();
+        let visible = 0;
+        document.querySelectorAll('.parcel-row').forEach(row => {
+            const match = !q || row.dataset.search.includes(q);
+            row.style.display = match ? '' : 'none';
+            if (match) visible++;
+        });
+        document.getElementById('visible-count').textContent = visible;
+    });
+}
+</script>
 {% endif %}
 {% endblock %}
