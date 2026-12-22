@@ -1,0 +1,223 @@
+{% extends "base.html" %}
+{% block title %}Analysis Results — {{ farm.name }} — Crop Pulse{% endblock %}
+{% block content %}
+<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem;">
+    <div>
+        <h1>Analysis Results: {{ farm.name }}</h1>
+        <p style="color:var(--muted); font-size:0.9rem;">
+            Scene: {{ acquisition.scene_id[:50] }}{% if acquisition.scene_id|length > 50 %}...{% endif %}
+            | Date: {{ acquisition.acquisition_date.strftime('%Y-%m-%d') if acquisition.acquisition_date else '—' }}
+            | Cloud: {{ '%.1f%%' % acquisition.cloud_cover if acquisition.cloud_cover is not none else '—' }}
+            | Valid pixels: {{ '%.1f%%' % (observation.valid_pixel_ratio * 100) }}
+        </p>
+    </div>
+    <a href="/farms/{{ farm.id }}" class="btn btn-sm" style="background:var(--info); color:#fff;">Back to Farm</a>
+</div>
+
+<div class="stats-grid">
+    <div class="stat-box">
+        <div class="stat-value">{{ zone_data | length }}</div>
+        <div class="stat-label">Zones</div>
+    </div>
+    <div class="stat-box">
+        <div class="stat-value">{{ '%.1f' % (observation.valid_pixel_ratio * 100) }}%</div>
+        <div class="stat-label">Valid Pixels</div>
+    </div>
+    <div class="stat-box">
+        {% set anomalous_count = zone_data | selectattr('ndvi_stress') | selectattr('ndvi_stress.is_anomalous') | list | length %}
+        <div class="stat-value" style="color:{% if anomalous_count > 0 %}var(--danger){% else %}var(--primary){% endif %}">{{ anomalous_count }}</div>
+        <div class="stat-label">Anomalous Zones (NDVI)</div>
+    </div>
+    <div class="stat-box">
+        <div class="stat-value">{{ farm.area_ha | round(1) }} ha</div>
+        <div class="stat-label">Total Area</div>
+    </div>
+</div>
+
+<div class="card">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.5rem;">
+        <h3>Zone Map</h3>
+        <div style="display:flex; gap:0.5rem;">
+            <button class="btn btn-sm btn-primary" id="btn-ndvi" onclick="showLayer('ndvi')">NDVI Stress</button>
+            <button class="btn btn-sm" id="btn-ndwi" onclick="showLayer('ndwi')" style="background:var(--info); color:#fff;">NDWI Stress</button>
+        </div>
+    </div>
+    <div id="results-map"></div>
+    <div class="legend" style="margin-top:0.75rem;">
+        <strong>Severity Legend</strong>
+        <div style="display:flex; gap:1.5rem; margin-top:0.5rem; flex-wrap:wrap;">
+            <div class="legend-item"><div class="legend-color" style="background:#52b788;"></div><span class="legend-label">No Stress</span></div>
+            <div class="legend-item"><div class="legend-color" style="background:#f4d35e;"></div><span class="legend-label">Low [L]</span></div>
+            <div class="legend-item"><div class="legend-color" style="background:#f77f00;"></div><span class="legend-label">Moderate [M]</span></div>
+            <div class="legend-item"><div class="legend-color" style="background:#d62828;"></div><span class="legend-label">High [H]</span></div>
+            <div class="legend-item"><div class="legend-color" style="background:#adb5bd;"></div><span class="legend-label">Undetermined [?]</span></div>
+        </div>
+    </div>
+</div>
+
+<div class="card">
+    <h3 style="margin-bottom:0.75rem;">Zone Statistics</h3>
+    <div style="overflow-x:auto;">
+    <table>
+        <thead>
+            <tr>
+                <th>Zone</th>
+                <th>Area (ha)</th>
+                <th>NDVI Mean</th>
+                <th>NDVI Std</th>
+                <th>NDVI Z-score</th>
+                <th>NDVI Stress</th>
+                <th>NDWI Mean</th>
+                <th>NDWI Std</th>
+                <th>NDWI Z-score</th>
+                <th>NDWI Stress</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for zd in zone_data %}
+            <tr>
+                <td><strong>{{ zd.zone.code }}</strong></td>
+                <td>{{ zd.zone.area_ha | round(3) }}</td>
+                <td>{{ '%.4f' % zd.ndvi.mean if zd.ndvi and zd.ndvi.mean is not none else '—' }}</td>
+                <td>{{ '%.4f' % zd.ndvi.std if zd.ndvi and zd.ndvi.std is not none else '—' }}</td>
+                <td>{{ '%.2f' % zd.ndvi_stress.z_score if zd.ndvi_stress and zd.ndvi_stress.z_score is not none else '—' }}</td>
+                <td><span class="severity-badge severity-{{ zd.ndvi_stress.severity if zd.ndvi_stress else 'UNDETERMINED' }}">
+                    {{ zd.ndvi_stress.severity if zd.ndvi_stress else 'N/A' }}
+                </span></td>
+                <td>{{ '%.4f' % zd.ndwi.mean if zd.ndwi and zd.ndwi.mean is not none else '—' }}</td>
+                <td>{{ '%.4f' % zd.ndwi.std if zd.ndwi and zd.ndwi.std is not none else '—' }}</td>
+                <td>{{ '%.2f' % zd.ndwi_stress.z_score if zd.ndwi_stress and zd.ndwi_stress.z_score is not none else '—' }}</td>
+                <td><span class="severity-badge severity-{{ zd.ndwi_stress.severity if zd.ndwi_stress else 'UNDETERMINED' }}">
+                    {{ zd.ndwi_stress.severity if zd.ndwi_stress else 'N/A' }}
+                </span></td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    </div>
+</div>
+
+<div class="card">
+    <p style="font-size:0.85rem; color:var(--muted);">
+        <strong>Method:</strong> RULE_BASED_FALLBACK — Stress classification uses z-score thresholds against historical baseline
+        and within-field relative deviation. No ML model is active yet. With fewer than {{ config_min_samples if config_min_samples is defined else 3 }}
+        prior observations, baselines are marked INSUFFICIENT and only within-field comparison is used.
+    </p>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const boundary = {{ boundary | tojson }};
+const zoneData = {{ zone_data_js | safe }};
+
+const severityColors = {
+    'NO_STRESS': '#52b788',
+    'LOW': '#f4d35e',
+    'MODERATE': '#f77f00',
+    'HIGH': '#d62828',
+    'UNDETERMINED': '#adb5bd'
+};
+const severityLabels = {
+    'NO_STRESS': '', 'LOW': 'L', 'MODERATE': 'M', 'HIGH': 'H', 'UNDETERMINED': '?'
+};
+
+const map = L.map('results-map').setView([0, 0], 2);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '&copy; OpenStreetMap contributors'
+}).addTo(map);
+
+L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+    attribution: '&copy; Esri'
+}).addTo(map);
+
+const boundaryLayer = L.geoJSON(boundary, {
+    style: { color: '#fff', weight: 3, fillOpacity: 0, dashArray: '8 4' }
+}).addTo(map);
+
+let ndviLayer = L.layerGroup();
+let ndwiLayer = L.layerGroup();
+
+zoneData.forEach(zd => {
+    const geom = zd.geometry;
+    const ndviSev = zd.ndvi_stress ? zd.ndvi_stress.severity : 'UNDETERMINED';
+    const ndwiSev = zd.ndwi_stress ? zd.ndwi_stress.severity : 'UNDETERMINED';
+
+    function makePopup(zd, indexType) {
+        const stat = indexType === 'NDVI' ? zd.ndvi : zd.ndwi;
+        const stress = indexType === 'NDVI' ? zd.ndvi_stress : zd.ndwi_stress;
+        let html = '<strong>' + zd.zone.code + '</strong> (' + (zd.zone.area_ha || 0).toFixed(2) + ' ha)<br>';
+        if (stat && stat.mean !== null) {
+            html += indexType + ' Mean: ' + stat.mean.toFixed(4) + '<br>';
+            html += indexType + ' Std: ' + stat.std.toFixed(4) + '<br>';
+        }
+        if (stress) {
+            html += 'Z-score: ' + (stress.z_score !== null ? stress.z_score.toFixed(2) : '—') + '<br>';
+            html += 'Rel. Dev: ' + (stress.relative_deviation !== null ? stress.relative_deviation.toFixed(4) : '—') + '<br>';
+            html += 'Severity: <strong>' + stress.severity + '</strong>';
+        }
+        return html;
+    }
+
+    function makeHatch(sev) {
+        const label = severityLabels[sev] || '';
+        return label;
+    }
+
+    const ndviPoly = L.geoJSON(geom, {
+        style: { color: '#333', weight: 1, fillColor: severityColors[ndviSev], fillOpacity: 0.6 }
+    }).bindPopup(makePopup(zd, 'NDVI'));
+
+    if (severityLabels[ndviSev]) {
+        const center = ndviPoly.getBounds().getCenter();
+        const marker = L.marker(center, {
+            icon: L.divIcon({
+                className: '',
+                html: '<div style="background:rgba(0,0,0,0.6);color:#fff;font-size:11px;font-weight:700;padding:1px 4px;border-radius:3px;white-space:nowrap;">' + zd.zone.code + ' ' + severityLabels[ndviSev] + '</div>',
+                iconSize: null,
+            })
+        });
+        ndviLayer.addLayer(ndviPoly);
+        ndviLayer.addLayer(marker);
+    } else {
+        ndviLayer.addLayer(ndviPoly);
+    }
+
+    const ndwiPoly = L.geoJSON(geom, {
+        style: { color: '#333', weight: 1, fillColor: severityColors[ndwiSev], fillOpacity: 0.6 }
+    }).bindPopup(makePopup(zd, 'NDWI'));
+
+    if (severityLabels[ndwiSev]) {
+        const center = ndwiPoly.getBounds().getCenter();
+        const marker = L.marker(center, {
+            icon: L.divIcon({
+                className: '',
+                html: '<div style="background:rgba(0,0,0,0.6);color:#fff;font-size:11px;font-weight:700;padding:1px 4px;border-radius:3px;white-space:nowrap;">' + zd.zone.code + ' ' + severityLabels[ndwiSev] + '</div>',
+                iconSize: null,
+            })
+        });
+        ndwiLayer.addLayer(ndwiPoly);
+        ndwiLayer.addLayer(marker);
+    } else {
+        ndwiLayer.addLayer(ndwiPoly);
+    }
+});
+
+ndviLayer.addTo(map);
+map.fitBounds(boundaryLayer.getBounds(), { padding: [30, 30] });
+
+function showLayer(type) {
+    if (type === 'ndvi') {
+        map.removeLayer(ndwiLayer);
+        ndviLayer.addTo(map);
+        document.getElementById('btn-ndvi').className = 'btn btn-sm btn-primary';
+        document.getElementById('btn-ndwi').style.opacity = '0.7';
+    } else {
+        map.removeLayer(ndviLayer);
+        ndwiLayer.addTo(map);
+        document.getElementById('btn-ndwi').style.opacity = '1';
+        document.getElementById('btn-ndvi').className = 'btn btn-sm';
+    }
+}
+</script>
+{% endblock %}

@@ -1,0 +1,13 @@
+services:
+  app:
+    build: .
+    image: croppulse:local
+    restart: unless-stopped
+    environment:
+      SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in .env}
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - data:/srv/data
+volumes:
+  data: {}

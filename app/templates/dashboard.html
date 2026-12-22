@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — Crop Pulse{% endblock %}
+{% block content %}
+<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1.5rem;">
+    <h1>My Farms</h1>
+    <a href="/farms/add" class="btn btn-primary">+ Add Farm</a>
+</div>
+
+{% if farms %}
+<div class="farm-grid">
+    {% for farm in farms %}
+    <div class="card farm-card" onclick="location.href='/farms/{{ farm.id }}'">
+        <h3>{{ farm.name }}</h3>
+        <div class="farm-meta">
+            <span>{{ farm.crop_type }}</span>
+            <span>{{ farm.area_ha | round(1) }} ha</span>
+            <span>Planted: {{ farm.planting_date }}</span>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% else %}
+<div class="card" style="text-align:center; padding:3rem;">
+    <p style="color:var(--muted); margin-bottom:1rem;">No farms registered yet.</p>
+    <a href="/farms/add" class="btn btn-primary">Register Your First Farm</a>
+</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Crop Pulse{% endblock %}</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="/static/style.css">
+    {% block head %}{% endblock %}
+</head>
+<body>
+    <nav class="navbar">
+        <a href="/" class="nav-brand">Crop Pulse</a>
+        <div class="nav-links">
+            {% if user %}
+                <span class="nav-user">{{ user.username }}</span>
+                <a href="/farms/add" class="btn btn-sm">Add Farm</a>
+                <a href="/api/auth/logout" class="btn btn-sm btn-outline">Logout</a>
+            {% else %}
+                <a href="/api/auth/login" class="btn btn-sm">Login</a>
+                <a href="/api/auth/register" class="btn btn-sm btn-outline">Register</a>
+            {% endif %}
+        </div>
+    </nav>
+    <main class="container">
+        {% block content %}{% endblock %}
+    </main>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    {% block scripts %}{% endblock %}
+</body>
+</html>

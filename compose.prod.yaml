@@ -1,0 +1,23 @@
+name: croppulse
+services:
+  app:
+    image: croppulse:${RELEASE:?Specify a tested tag}
+    pull_policy: never
+    restart: unless-stopped
+    environment:
+      SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in .env}
+      COOKIE_SECURE: "true"
+      OPENBLAS_NUM_THREADS: "1"
+      GDAL_CACHEMAX: "32"
+    ports:
+      - "127.0.0.1:18080:8000"
+    volumes:
+      - data:/srv/data
+    logging:
+      driver: local
+      options:
+        max-size: "5m"
+        max-file: "3"
+volumes:
+  data:
+    name: croppulse_data

@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+{% block title %}Add Farm — Crop Pulse{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet-draw@1.0.4/dist/leaflet.draw.css" />
+{% endblock %}
+{% block content %}
+<h1 style="margin-bottom:1rem;">Register a New Farm</h1>
+{% if error %}<div class="alert alert-error">{{ error }}</div>{% endif %}
+
+<form method="post" action="/farms/add" enctype="multipart/form-data" id="farm-form">
+    <div class="card">
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:1rem;">
+            <div class="form-group">
+                <label for="name">Farm Name</label>
+                <input type="text" name="name" id="name" required placeholder="e.g. North Field">
+            </div>
+            <div class="form-group">
+                <label for="crop_type">Crop Type</label>
+                <select name="crop_type" id="crop_type" required>
+                    <option value="">Select...</option>
+                    <option value="wheat">Wheat</option>
+                    <option value="rice">Rice</option>
+                    <option value="cotton">Cotton</option>
+                    <option value="sugarcane">Sugarcane</option>
+                    <option value="maize">Maize</option>
+                    <option value="other">Other</option>
+                </select>
+            </div>
+        </div>
+        <div class="form-group">
+            <label for="planting_date">Planting Date</label>
+            <input type="date" name="planting_date" id="planting_date" required>
+        </div>
+    </div>
+
+    <div class="card">
+        <h3 style="margin-bottom:0.5rem;">Farm Boundary</h3>
+        <p style="font-size:0.85rem; color:var(--muted); margin-bottom:0.75rem;">
+            Draw a polygon on the map below, or upload a GeoJSON file. Area must be between 1 and 1,000 hectares.
+        </p>
+        <div id="map" style="height:450px;"></div>
+        <input type="hidden" name="boundary_geojson" id="boundary_geojson">
+        <div style="margin-top:0.75rem;">
+            <label class="btn btn-sm" style="background:var(--info); color:#fff; cursor:pointer;">
+                Upload GeoJSON
+                <input type="file" name="boundary_file" accept=".geojson,.json" style="display:none;" id="geojson-upload">
+            </label>
+            <span id="upload-status" style="margin-left:0.5rem; font-size:0.85rem; color:var(--muted);"></span>
+        </div>
+    </div>
+
+    <button type="submit" class="btn btn-primary" style="width:100%; padding:0.75rem; font-size:1rem;">
+        Register Farm
+    </button>
+</form>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://unpkg.com/leaflet-draw@1.0.4/dist/leaflet.draw.js"></script>
+<script>
+const map = L.map('map').setView([30.5, 72.0], 8);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '&copy; OpenStreetMap contributors'
+}).addTo(map);
+
+const drawnItems = new L.FeatureGroup();
+map.addLayer(drawnItems);
+
+const drawControl = new L.Control.Draw({
+    draw: {
+        polygon: { allowIntersection: false, showArea: true },
+        polyline: false, circle: false, rectangle: false, marker: false, circlemarker: false,
+    },
+    edit: { featureGroup: drawnItems }
+});
+map.addControl(drawControl);
+
+map.on(L.Draw.Event.CREATED, function(e) {
+    drawnItems.clearLayers();
+    drawnItems.addLayer(e.layer);
+    document.getElementById('boundary_geojson').value = JSON.stringify(e.layer.toGeoJSON().geometry);
+});
+
+map.on(L.Draw.Event.EDITED, function() {
+    const layers = drawnItems.getLayers();
+    if (layers.length > 0) {
+        document.getElementById('boundary_geojson').value = JSON.stringify(layers[0].toGeoJSON().geometry);
+    }
+});
+
+map.on(L.Draw.Event.DELETED, function() {
+    document.getElementById('boundary_geojson').value = '';
+});
+
+document.getElementById('geojson-upload').addEventListener('change', function(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = function(ev) {
+        try {
+            const geojson = JSON.parse(ev.target.result);
+            drawnItems.clearLayers();
+            const layer = L.geoJSON(geojson);
+            layer.eachLayer(l => drawnItems.addLayer(l));
+            map.fitBounds(drawnItems.getBounds());
+            document.getElementById('boundary_geojson').value = ev.target.result;
+            document.getElementById('upload-status').textContent = 'Loaded: ' + file.name;
+        } catch (err) {
+            document.getElementById('upload-status').textContent = 'Error: Invalid GeoJSON';
+        }
+    };
+    reader.readAsText(file);
+});
+</script>
+{% endblock %}

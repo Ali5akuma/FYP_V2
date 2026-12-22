@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}{{ farm.name }} — Crop Pulse{% endblock %}
+{% block content %}
+<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem;">
+    <div>
+        <h1>{{ farm.name }}</h1>
+        <div class="farm-meta">
+            <span>Crop: {{ farm.crop_type }}</span>
+            <span>Area: {{ farm.area_ha | round(2) }} ha</span>
+            <span>Planted: {{ farm.planting_date }}</span>
+        </div>
+    </div>
+    <div style="display:flex; gap:0.5rem;">
+        <form method="post" action="/analysis/{{ farm.id }}/run" id="analyze-form">
+            <button type="submit" class="btn btn-primary" id="analyze-btn" onclick="this.disabled=true; this.textContent='Analyzing...'; this.form.submit();">
+                Run Analysis
+            </button>
+        </form>
+        {% if farm.observations %}
+        <a href="/analysis/{{ farm.id }}/results" class="btn" style="background:var(--info); color:#fff;">View Latest Results</a>
+        {% endif %}
+    </div>
+</div>
+
+<div class="card">
+    <h3 style="margin-bottom:0.5rem;">Farm Boundary</h3>
+    <div id="map"></div>
+</div>
+
+<div class="card">
+    <h3>Analysis History</h3>
+    {% if farm.acquisitions %}
+    <table>
+        <thead>
+            <tr><th>Date</th><th>Scene ID</th><th>Cloud Cover</th><th>Status</th><th>Outcome</th></tr>
+        </thead>
+        <tbody>
+            {% for acq in farm.acquisitions | reverse %}
+            <tr>
+                <td>{{ acq.created_at.strftime('%Y-%m-%d %H:%M') if acq.created_at else '—' }}</td>
+                <td style="font-size:0.8rem;">{{ acq.scene_id[:40] }}{% if acq.scene_id|length > 40 %}...{% endif %}</td>
+                <td>{{ '%.1f%%' % acq.cloud_cover if acq.cloud_cover is not none else '—' }}</td>
+                <td><span class="severity-badge severity-{{ 'NO_STRESS' if acq.status == 'COMPLETED' else 'HIGH' if acq.status == 'FAILED' else 'UNDETERMINED' }}">{{ acq.status }}</span></td>
+                <td style="font-size:0.85rem;">{{ acq.outcome or '—' }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <p style="color:var(--muted);">No analyses run yet. Click "Run Analysis" to get started.</p>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const boundary = {{ farm.boundary_geojson | safe }};
+const map = L.map('map').setView([0, 0], 2);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '&copy; OpenStreetMap contributors'
+}).addTo(map);
+
+const layer = L.geoJSON(boundary, {
+    style: { color: '#2d6a4f', weight: 2, fillOpacity: 0.15 }
+}).addTo(map);
+map.fitBounds(layer.getBounds(), { padding: [30, 30] });
+</script>
+{% endblock %}

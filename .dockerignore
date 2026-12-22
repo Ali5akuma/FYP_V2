@@ -1,0 +1,13 @@
+*
+!requirements*.txt
+!app/
+!app/**
+!tests/
+!tests/**
+!demo_boundary.geojson
+!pytest.ini
+**/__pycache__
+**/*.pyc
+**/.env*
+**/*.pem
+**/*.db

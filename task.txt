@@ -1,0 +1,95 @@
+I'm building a 30% progress demo for my Final Year Project, "Crop Pulse — AI-Powered Crop 
+Monitoring and Decision Support System Using Sentinel-2 Satellite Imagery." This is a FastAPI 
++ Python backend project. I need a working, demoable vertical slice through the hardest 
+technical parts of the system — NOT the AI agent, weather, PDF/email, or ML classifier parts, 
+which come later. Build this as a real, runnable app, not a mockup.
+
+## What the full system eventually does (context only)
+It retrieves Sentinel-2 L2A satellite imagery for farmer-registered field boundaries, computes 
+NDVI/NDWI per sub-field "zone," compares each zone against its own historical baseline, flags 
+anomalous zones, and classifies stress severity. Later stages (out of scope for this demo) add 
+an LLM-based investigation agent, weather integration, and PDF/email reporting.
+
+## Scope for this demo (build exactly this)
+
+### 1. Core platform — auth & farm registration
+- Simple user registration + login (JWT or session-based; no email verification flow needed)
+- Farm registration: name, crop type, planting date, and a boundary
+  - Accept boundary as an uploaded GeoJSON polygon, or let the user draw one on a Leaflet map
+  - Validate: polygon is closed, has ≥3 distinct vertices, not self-intersecting, area between 
+    1 ha and 1,000 ha
+
+### 2. Satellite data acquisition (real data, not synthetic)
+- Use the Microsoft Planetary Computer STAC API (https://planetarycomputer.microsoft.com/api/stac/v1) 
+  to search Sentinel-2 L2A scenes intersecting the farm boundary within a date window 
+  (default: last 30 days, capped by a configurable search window). No auth needed to search; 
+  use the `planetary-computer` Python package to sign asset URLs for download.
+- Order candidates by acquisition date (newest first)
+- Filter out scenes whose scene-level cloud cover exceeds a configurable threshold (default 20%)
+- Download only the needed bands for the best-ranked scene: B04 (red, 10m), B08 (NIR, 10m), 
+  B11 (SWIR, 20m), and SCL (Scene Classification Layer, 20m)
+- Record the acquisition attempt (scene ID, timestamp, outcome) for traceability
+
+### 3. Geospatial processing
+Use rasterio + numpy + shapely/geopandas (pyproj for CRS handling).
+- Reproject the boundary from EPSG:4326 to the scene's UTM CRS
+- Mask invalid/cloud pixels using SCL (exclude: no data, saturated/defective, cloud shadow, 
+  cloud medium/high probability, thin cirrus, snow/ice)
+- Resample B11 and SCL from 20m to the 10m grid of B04/B08 (bilinear for B11, nearest-neighbor 
+  for SCL since it's categorical)
+- Clip all aligned bands to the boundary polygon
+- Compute valid-pixel ratio inside the boundary
+- Compute NDVI = (B8 − B4) / (B8 + B4), clipped to [-1, 1], no-data where denominator is 0 or 
+  pixel is masked
+- Compute NDWI = (B8 − B11) / (B8 + B11) (Gao 1996 formulation), same no-data handling
+- Generate field zones: intersect the boundary with a regular grid (default cell size 100m × 100m), 
+  merge slivers smaller than a configurable minimum area into the neighboring zone with the 
+  longest shared edge, assign stable zone codes (Z001, Z002, …)
+- Compute per-zone, per-index statistics: mean, median, std, min, max, valid-pixel ratio
+- Persist clipped rasters as GeoTIFF files, and zone statistics + boundaries/zones as records 
+  in the database (use PostGIS if available, otherwise SQLite is fine for the demo with 
+  geometries stored as GeoJSON/WKT)
+
+### 4. Baseline & stress detection (rule-based only — no ML model yet)
+- Store every accepted observation's per-zone index stats as an append-only historical record
+- Build a simple per-zone baseline from whatever prior observations exist (mean/std of NDVI 
+  and NDWI); if fewer than a configurable minimum sample count exists, mark the baseline 
+  INSUFFICIENT rather than computing it
+- Compute a z-score for the current observation against the baseline: 
+  z = (x − baseline_mean) / max(baseline_std, floor_value)
+- Also compute the zone's deviation from the current field-wide median (within-field comparison)
+- Flag a zone as anomalous if z ≤ a configurable negative threshold OR relative deviation from 
+  field median ≤ a configurable threshold
+- Classify severity using a simple rule-based decision table (NO_STRESS, LOW, MODERATE, HIGH, 
+  UNDETERMINED) based on how far z falls below threshold — document this as the documented 
+  fallback method since no labeled training data exists yet for an ML model
+- Store stress results per zone with the classification method tagged "RULE_BASED_FALLBACK"
+
+### 5. Minimal visualization (no polished dashboard needed)
+- A simple web page (server-rendered or a lightweight frontend — your call, keep it simple) 
+  showing:
+  - The farm boundary on a Leaflet map
+  - Zones colored by stress severity (use a legend that doesn't rely on color alone — add 
+    labels/patterns too)
+  - A table of zone stats: NDVI, NDWI, z-score, stress level
+  - Toggle between NDVI and NDWI layers
+
+## Explicitly OUT of scope — do not build these
+- The LangGraph AI agent / LLM investigation workflow
+- Weather API integration
+- Water-stress / yield-risk indicators
+- PDF report generation
+- E-mail delivery
+- ML-based stress classifier (only the rule-based fallback)
+- Admin dashboard, consultant access management, multi-farm management polish
+
+## Deliverable
+A runnable app (give me setup/run instructions) that lets me: register → add a farm with a 
+real boundary → trigger an on-demand analysis → see it search and download real Sentinel-2 
+imagery for that boundary → see computed NDVI/NDWI → see zones generated and colored by 
+rule-based stress classification on the map. Pick a real farm location with decent Sentinel-2 
+coverage (e.g. somewhere in Punjab, Pakistan, or any agricultural area) to use as a demo 
+boundary.
+
+Ask me first if anything here is ambiguous before you start, but otherwise make reasonable 
+engineering decisions and proceed — I want a working demo, not a lot of back-and-forth.
