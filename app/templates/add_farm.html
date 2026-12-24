@@ -1,18 +1,19 @@
 {% extends "base.html" %}
-{% block title %}Register Parcel — Crop Pulse{% endblock %}
+{% block title %}Add Field — Crop Pulse{% endblock %}
 {% block head %}
 <link rel="stylesheet" href="https://unpkg.com/leaflet-draw@1.0.4/dist/leaflet.draw.css" />
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" />
 {% endblock %}
 {% block content %}
 <div class="page-header">
     <div>
         <div class="breadcrumb">
-            <a href="/">Field Portfolio</a>
+            <a href="/">My Fields</a>
             <span class="breadcrumb-sep">/</span>
-            <span>Register Parcel</span>
+            <span>Add field</span>
         </div>
-        <h1 class="page-title">Register a New Parcel</h1>
-        <p class="page-subtitle">Define agronomic metadata and draw or import a WGS84 GeoJSON boundary (1 – 1,000 ha).</p>
+        <h1 class="page-title">Add a field</h1>
+        <p class="page-subtitle">Tell us about the crop, then draw the field on the map. Fields can be 1 to 1,000 hectares.</p>
     </div>
     <div class="header-actions">
         <a href="/" class="btn btn-secondary">Cancel</a>
@@ -28,16 +29,16 @@
         <div>
             <div class="surface">
                 <div class="surface-header">
-                    <div class="surface-title">1. Parcel Metadata</div>
+                    <div class="surface-title">1. About the field</div>
                 </div>
                 <div class="surface-body">
                     <div class="form-group">
-                        <label class="form-label" for="name">Parcel Name</label>
-                        <input class="form-input" type="text" name="name" id="name" required placeholder="e.g. North Pivot Block A">
+                        <label class="form-label" for="name">Field name</label>
+                        <input class="form-input" type="text" name="name" id="name" required placeholder="e.g. Canal side field">
                     </div>
                     <div class="form-grid-2">
                         <div class="form-group">
-                            <label class="form-label" for="crop_type">Crop Type</label>
+                            <label class="form-label" for="crop_type">Crop</label>
                             <select class="form-select" name="crop_type" id="crop_type" required>
                                 <option value="">Select crop…</option>
                                 <option value="wheat">Wheat</option>
@@ -49,7 +50,7 @@
                             </select>
                         </div>
                         <div class="form-group">
-                            <label class="form-label" for="planting_date">Planting Date</label>
+                            <label class="form-label" for="planting_date">Planting date</label>
                             <input class="form-input mono" type="date" name="planting_date" id="planting_date" required>
                         </div>
                     </div>
@@ -58,29 +59,29 @@
 
             <div class="surface">
                 <div class="surface-header">
-                    <div class="surface-title">2. Boundary Geometry</div>
-                    <button type="button" class="btn btn-secondary btn-sm" onclick="loadDemoBoundary()">Load Demo Boundary</button>
+                    <div class="surface-title">2. Field boundary</div>
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="loadDemoBoundary()">Use example field</button>
                 </div>
                 <div class="surface-body">
                     <input type="hidden" name="boundary_geojson" id="boundary_geojson">
 
                     <label class="dropzone" id="dropzone" for="geojson-upload">
                         <input type="file" name="boundary_file" accept=".geojson,.json" style="display:none;" id="geojson-upload">
-                        <div class="dropzone-title">Drop GeoJSON file or click to browse</div>
-                        <div class="dropzone-hint" id="upload-status">Supports Polygon, Feature, or FeatureCollection (.geojson, .json)</div>
+                        <div class="dropzone-title">Draw on the map, or upload a file</div>
+                        <div class="dropzone-hint" id="upload-status">GeoJSON file (.geojson or .json)</div>
                     </label>
 
                     <div style="margin-top:0.9rem; padding-top:0.85rem; border-top:1px solid var(--border);">
                         <div class="telemetry-kv">
-                            <span>Geometry Status</span>
-                            <span id="geom-status" style="color:var(--ink-muted);">Awaiting polygon</span>
+                            <span>Boundary</span>
+                            <span id="geom-status" style="color:var(--ink-muted);">Not drawn yet</span>
                         </div>
                         <div class="telemetry-kv">
-                            <span>Estimated Area</span>
+                            <span>Area</span>
                             <span id="geom-area">—</span>
                         </div>
                         <div class="telemetry-kv">
-                            <span>Vertices</span>
+                            <span>Corners</span>
                             <span id="geom-vertices">—</span>
                         </div>
                     </div>
@@ -88,18 +89,22 @@
             </div>
 
             <button type="submit" class="btn btn-primary btn-lg btn-block">
-                Register Parcel
+                Save field
             </button>
         </div>
 
         <div class="surface" style="margin-bottom:0;">
             <div class="surface-header">
                 <div>
-                    <div class="surface-title">Interactive Boundary Canvas</div>
-                    <div class="surface-caption">Use the polygon tool on the left of the map, or drop a GeoJSON file.</div>
+                    <div class="surface-title">Draw your field</div>
+                    <div class="surface-caption">Find your area, then mark the corners of the field.</div>
                 </div>
-                <div style="display:flex; align-items:center; gap:0.5rem;">
-                    <div class="segmented">
+                <div style="display:flex; align-items:center; gap:0.45rem; flex-wrap:wrap;">
+                    <div class="segmented" role="tablist">
+                        <button type="button" class="seg-btn active" id="view-2d-btn" onclick="setAddViewMode('2d')">Draw</button>
+                        <button type="button" class="seg-btn" id="view-3d-btn" onclick="setAddViewMode('3d')">3D View</button>
+                    </div>
+                    <div class="segmented" id="add-base-group">
                         <button type="button" class="seg-btn active" id="add-sat" onclick="setAddBase('sat')">Satellite</button>
                         <button type="button" class="seg-btn" id="add-osm" onclick="setAddBase('osm')">Street</button>
                     </div>
@@ -107,9 +112,65 @@
                 </div>
             </div>
             <div class="surface-body" style="padding:0.85rem;">
-                <div class="map-frame">
+                <!-- Location Filter & Live GPS Bar -->
+                <div class="location-finder-bar">
+                    <div class="location-finder-row">
+                        <div class="finder-field finder-wide">
+                            <label class="finder-label" for="place-search">Find your village, town or city</label>
+                            <input type="text" id="place-search" class="finder-input" placeholder="Type a name, e.g. Nabi Shah Bala">
+                        </div>
+                        <div class="finder-field">
+                            <label class="finder-label" for="province-select">Province</label>
+                            <select id="province-select" class="finder-select" onchange="onProvinceChange()">
+                                <option value="">All Pakistan</option>
+                            </select>
+                        </div>
+                        <div class="finder-field">
+                            <label class="finder-label" for="city-search">City or district</label>
+                            <input type="text" id="city-search" class="finder-input" placeholder="Type or choose…">
+                        </div>
+                    </div>
+
+                    <div class="gps-toolbar">
+                        <div class="gps-actions">
+                            <button type="button" class="btn btn-primary btn-sm" id="live-gps-btn" onclick="locateLiveGPS()">
+                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="3"></circle><path d="M12 2v3m0 14v3M2 12h3m14 0h3"></path></svg>
+                                Use my location
+                            </button>
+                            <button type="button" class="btn btn-secondary btn-sm" id="walk-toggle-btn" onclick="toggleWalkMode()">
+                                Walk the boundary
+                            </button>
+                        </div>
+                        <span class="gps-status-chip" id="gps-status">
+                            <span class="gps-dot" id="gps-dot"></span>
+                            <span id="gps-status-text">Location ready</span>
+                        </span>
+                    </div>
+
+                    <div class="walk-banner" id="walk-banner">
+                        <div>
+                            <strong>Walking the boundary</strong> — <span id="walk-count">0 corners saved</span>. Walk to each corner of your field and tap Add Corner.
+                        </div>
+                        <div style="display:flex; gap:0.4rem; flex-wrap:wrap;">
+                            <button type="button" class="btn btn-primary btn-sm" onclick="addWalkCorner()">+ Add Corner Here</button>
+                            <button type="button" class="btn btn-secondary btn-sm" onclick="undoWalkCorner()">Undo</button>
+                            <button type="button" class="btn btn-secondary btn-sm" onclick="finishWalkPolygon()">Finish Boundary</button>
+                            <button type="button" class="btn btn-ghost btn-sm" onclick="toggleWalkMode(false)">Cancel</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="map-frame" id="map-2d-frame">
                     <div id="map" style="height:540px;"></div>
                     <div class="map-coords-chip" id="add-coords">Move cursor over map</div>
+                </div>
+                <div class="map-3d-frame" id="map-3d-frame">
+                    <div id="map-3d" class="map-3d-canvas"></div>
+                    <div class="map-3d-hint">Right-drag or Ctrl+drag to tilt &amp; rotate · Scroll to zoom</div>
+                    <div class="map-3d-actions">
+                        <button type="button" class="map-3d-btn" onclick="resetAdd3D()">Reset View</button>
+                        <button type="button" class="map-3d-btn" onclick="toggleAdd3DPitch()">Top / Tilt</button>
+                    </div>
                 </div>
             </div>
         </div>
@@ -119,6 +180,8 @@
 
 {% block scripts %}
 <script src="https://unpkg.com/leaflet-draw@1.0.4/dist/leaflet.draw.js"></script>
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script src="/static/combobox.js"></script>
 <script>
 const satTiles = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
     attribution: '&copy; Esri'
@@ -132,6 +195,322 @@ satTiles.addTo(map);
 
 const drawnItems = new L.FeatureGroup();
 map.addLayer(drawnItems);
+
+const walkLayer = new L.FeatureGroup();
+map.addLayer(walkLayer);
+
+let gpsMarker = null;
+let gpsCircle = null;
+let searchMarker = null;
+
+// Pakistan Provinces & Agricultural Cities Catalog
+const PK_LOCATIONS = {
+    "Punjab": {
+        center: [31.1704, 72.7097], zoom: 7,
+        cities: {
+            "Wah": [33.7968, 72.7061],
+            "Taxila": [33.7463, 72.7876],
+            "Attock": [33.7660, 72.3609],
+            "Rawalpindi": [33.5651, 73.0169],
+            "Khanewal": [30.4060, 72.0575],
+            "Multan": [30.1575, 71.5249],
+            "Faisalabad": [31.4504, 73.1350],
+            "Lahore": [31.5204, 74.3587],
+            "Sahiwal": [30.6682, 73.1114],
+            "Okara": [30.8081, 73.4458],
+            "Bahawalpur": [29.3956, 71.6836],
+            "Rahim Yar Khan": [28.4212, 70.2989],
+            "Sargodha": [32.0836, 72.6711],
+            "Gujranwala": [32.1877, 74.1945],
+            "Sialkot": [32.4945, 74.5229],
+            "Vehari": [30.0445, 72.3556],
+            "Kasur": [31.1179, 74.4408],
+            "Sheikhupura": [31.7131, 73.9783],
+            "Chakwal": [32.9328, 72.8630],
+            "Jhang": [31.2781, 72.3317]
+        }
+    },
+    "Sindh": {
+        center: [25.8943, 68.5247], zoom: 7,
+        cities: {
+            "Hyderabad": [25.3960, 68.3578],
+            "Sukkur": [27.7052, 68.8574],
+            "Larkana": [27.5590, 68.2120],
+            "Mirpurkhas": [25.5276, 69.0159],
+            "Nawabshah": [26.2442, 68.4100],
+            "Badin": [24.6559, 68.8384],
+            "Thatta": [24.7475, 67.9235],
+            "Khairpur": [27.5295, 68.7592],
+            "Tando Allahyar": [25.4605, 68.7195],
+            "Jacobabad": [28.2819, 68.4375],
+            "Karachi": [24.8607, 67.0011]
+        }
+    },
+    "Khyber Pakhtunkhwa": {
+        center: [34.0151, 71.5249], zoom: 7,
+        cities: {
+            "Peshawar": [34.0151, 71.5249],
+            "Mardan": [34.1986, 72.0404],
+            "Swabi": [34.1202, 72.4698],
+            "Nowshera": [34.0153, 71.9747],
+            "Charsadda": [34.1482, 71.7406],
+            "Haripur": [33.9946, 72.9106],
+            "Abbottabad": [34.1688, 73.2215],
+            "Dera Ismail Khan": [31.8626, 70.9019],
+            "Kohat": [33.5889, 71.4429],
+            "Swat (Mingora)": [34.7717, 72.3602],
+            "Bannu": [32.9861, 70.6042]
+        }
+    },
+    "Balochistan": {
+        center: [28.4907, 65.0958], zoom: 6,
+        cities: {
+            "Quetta": [30.1798, 66.9750],
+            "Sibi": [29.5430, 67.8773],
+            "Nasirabad": [28.5466, 68.2231],
+            "Jaffarabad": [28.4342, 68.0968],
+            "Lasbela": [25.8072, 66.6219],
+            "Turbat": [26.0020, 63.0480],
+            "Loralai": [30.3705, 68.5980],
+            "Zhob": [31.3417, 69.4486]
+        }
+    },
+    "Islamabad Capital Territory": {
+        center: [33.6844, 73.0479], zoom: 11,
+        cities: {
+            "Islamabad": [33.6844, 73.0479],
+            "Tarnol": [33.6542, 72.9056],
+            "Sihala": [33.5378, 73.1753]
+        }
+    },
+    "Azad Jammu & Kashmir": {
+        center: [33.9259, 73.7810], zoom: 8,
+        cities: {
+            "Muzaffarabad": [34.3700, 73.4711],
+            "Mirpur": [33.1484, 73.7518],
+            "Bhimber": [32.9746, 74.0785],
+            "Rawalakot": [33.8578, 73.7604]
+        }
+    },
+    "Gilgit-Baltistan": {
+        center: [35.8026, 74.9832], zoom: 7,
+        cities: {
+            "Gilgit": [35.9208, 74.3080],
+            "Skardu": [35.2971, 75.6333],
+            "Hunza": [36.3167, 74.6500]
+        }
+    }
+};
+
+const provSel = document.getElementById('province-select');
+Object.keys(PK_LOCATIONS).forEach(prov => {
+    const opt = document.createElement('option');
+    opt.value = prov;
+    opt.textContent = prov;
+    provSel.appendChild(opt);
+});
+
+// Results near the chosen district or province are listed first.
+let searchNear = null;
+
+function localCities(text) {
+    const q = text.toLowerCase();
+    const entries = provSel.value ? [[provSel.value, PK_LOCATIONS[provSel.value]]] : Object.entries(PK_LOCATIONS);
+    return entries
+        .flatMap(([prov, data]) => Object.entries(data.cities).map(([city, [lat, lon]]) => (
+            { name: city, detail: prov, lat, lon, zoom: 12 })))
+        .filter(c => c.name.toLowerCase().includes(q))
+        .sort((x, y) => y.name.toLowerCase().startsWith(q) - x.name.toLowerCase().startsWith(q) || x.name.localeCompare(y.name));
+}
+
+async function searchPlaces(text, signal) {
+    // "32.3355, 72.8392", as copied from Google Maps, also works.
+    const m = text.match(/^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/);
+    if (m && Math.abs(m[1]) <= 90 && Math.abs(m[2]) <= 180) {
+        return [{ name: text, detail: 'Go to this position', lat: Number(m[1]), lon: Number(m[2]), zoom: 16 }];
+    }
+    const params = new URLSearchParams({ q: text });
+    if (searchNear) {
+        params.set('lat', searchNear[0]);
+        params.set('lon', searchNear[1]);
+    }
+    const resp = await fetch('/farms/places?' + params, { signal, headers: { Accept: 'application/json' } });
+    if (!resp.ok) {
+        const err = new Error('HTTP ' + resp.status);
+        if (resp.status === 401) err.userMessage = 'Your session has ended. Please sign in again.';
+        throw err;
+    }
+    return resp.json();
+}
+
+const NO_PLACE = 'No match found. Check the spelling, try a nearby bigger village, or paste a position from Google Maps, e.g. 32.3355, 72.8392';
+
+makeCombobox({
+    input: document.getElementById('place-search'),
+    minLength: 2,
+    delay: 350,
+    empty: NO_PLACE,
+    credit: 'Places © OpenStreetMap contributors',
+    search: searchPlaces,
+    onPick: goToPlace
+});
+
+const cityBox = makeCombobox({
+    input: document.getElementById('city-search'),
+    delay: 200,
+    empty: NO_PLACE,
+    // The built-in list is instant; districts missing from it are looked up.
+    search(text, signal) {
+        const cities = localCities(text);
+        return cities.length || text.length < 2 ? cities : searchPlaces(text, signal);
+    },
+    onPick(item) {
+        searchNear = [item.lat, item.lon];
+        goToPlace(item);
+    }
+});
+
+function goToPlace(item) {
+    flyToCoords(item.lat, item.lon, item.zoom, item.name);
+    setGpsStatus('Showing ' + item.name, 'active');
+}
+
+function setGpsStatus(text, state) {
+    document.getElementById('gps-status-text').textContent = text;
+    document.getElementById('gps-dot').className = 'gps-dot' + (state ? ' ' + state : '');
+}
+
+function flyToCoords(lat, lng, zoom, label) {
+    map.flyTo([lat, lng], zoom, { duration: 0.9 });
+    if (searchMarker) map.removeLayer(searchMarker);
+    searchMarker = L.circleMarker([lat, lng], {
+        radius: 6, color: '#FFFFFF', weight: 2, fillColor: '#1B4D3E', fillOpacity: 0.95
+    }).addTo(map);
+    if (label) {
+        const text = document.createElement('strong');
+        text.textContent = label; // place names come from outside, so never as HTML
+        searchMarker.bindPopup(text).openPopup();
+    }
+}
+
+function onProvinceChange() {
+    const prov = PK_LOCATIONS[provSel.value];
+    cityBox.clear();
+    searchNear = prov ? prov.center : null;
+    if (prov) {
+        flyToCoords(prov.center[0], prov.center[1], prov.zoom, provSel.value);
+        setGpsStatus('Showing ' + provSel.value, '');
+    } else {
+        map.flyTo([30.3753, 69.3451], 5, { duration: 0.8 });
+        setGpsStatus('Showing all Pakistan', '');
+    }
+}
+
+// Live GPS Geolocation
+function showUserGPS(lat, lng, accuracy) {
+    if (gpsMarker) map.removeLayer(gpsMarker);
+    if (gpsCircle) map.removeLayer(gpsCircle);
+    gpsCircle = L.circle([lat, lng], {
+        radius: accuracy || 15, color: '#1B7F5C', weight: 1.5, fillColor: '#22C58B', fillOpacity: 0.16
+    }).addTo(map);
+    gpsMarker = L.circleMarker([lat, lng], {
+        radius: 7, color: '#FFFFFF', weight: 2.5, fillColor: '#15803D', fillOpacity: 1
+    }).addTo(map).bindPopup('<strong>Your Live Location</strong><br><span style="font-size:11px;">' + lat.toFixed(6) + '°, ' + lng.toFixed(6) + '° (±' + Math.round(accuracy || 0) + ' m)</span>');
+}
+
+function locateLiveGPS() {
+    if (!navigator.geolocation) {
+        setGpsStatus('GPS is not supported in this browser', 'error');
+        return;
+    }
+    const btn = document.getElementById('live-gps-btn');
+    btn.disabled = true;
+    setGpsStatus('Getting your live GPS location…', '');
+    navigator.geolocation.getCurrentPosition(
+        pos => {
+            btn.disabled = false;
+            const { latitude, longitude, accuracy } = pos.coords;
+            showUserGPS(latitude, longitude, accuracy);
+            map.flyTo([latitude, longitude], 17, { duration: 1.0 });
+            setGpsStatus('Live GPS active (±' + Math.round(accuracy) + ' m)', 'active');
+        },
+        err => {
+            btn.disabled = false;
+            let msg = 'Could not read GPS location';
+            if (err.code === 1) msg = 'Location permission denied — allow access in browser';
+            else if (err.code === 2) msg = 'GPS signal unavailable';
+            else if (err.code === 3) msg = 'GPS request timed out';
+            setGpsStatus(msg, 'error');
+        },
+        { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
+    );
+}
+
+// Walk-the-Boundary GPS Mode
+let walkActive = false;
+let walkPoints = [];
+
+function toggleWalkMode(force) {
+    walkActive = typeof force === 'boolean' ? force : !walkActive;
+    document.getElementById('walk-banner').classList.toggle('active', walkActive);
+    document.getElementById('walk-toggle-btn').classList.toggle('btn-primary', walkActive);
+    if (!walkActive) {
+        walkPoints = [];
+        walkLayer.clearLayers();
+        document.getElementById('walk-count').textContent = '0 corners saved';
+    }
+}
+
+function redrawWalkPreview() {
+    walkLayer.clearLayers();
+    walkPoints.forEach((p, idx) => {
+        L.circleMarker([p[1], p[0]], {
+            radius: 5, color: '#FFFFFF', weight: 2, fillColor: '#1B4D3E', fillOpacity: 1
+        }).bindTooltip('C' + (idx + 1), { permanent: true, direction: 'top', offset: [0, -6] }).addTo(walkLayer);
+    });
+    if (walkPoints.length >= 2) {
+        const latlngs = walkPoints.map(p => [p[1], p[0]]);
+        L.polyline(latlngs, { color: '#F6F4EF', weight: 2.5, dashArray: '5 4' }).addTo(walkLayer);
+    }
+    document.getElementById('walk-count').textContent = walkPoints.length + ' corner' + (walkPoints.length === 1 ? '' : 's') + ' saved';
+}
+
+function addWalkCorner() {
+    if (!navigator.geolocation) {
+        setGpsStatus('GPS not supported on this device', 'error');
+        return;
+    }
+    setGpsStatus('Capturing GPS corner…', '');
+    navigator.geolocation.getCurrentPosition(
+        pos => {
+            const { latitude, longitude, accuracy } = pos.coords;
+            showUserGPS(latitude, longitude, accuracy);
+            walkPoints.push([longitude, latitude]);
+            redrawWalkPreview();
+            map.panTo([latitude, longitude]);
+            setGpsStatus('Corner ' + walkPoints.length + ' saved (±' + Math.round(accuracy) + ' m)', 'active');
+        },
+        () => setGpsStatus('Failed to capture GPS corner — retry outdoors', 'error'),
+        { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+    );
+}
+
+function undoWalkCorner() {
+    if (!walkPoints.length) return;
+    walkPoints.pop();
+    redrawWalkPreview();
+}
+
+function finishWalkPolygon() {
+    if (walkPoints.length < 3) {
+        setGpsStatus('Add at least 3 corners before finishing boundary', 'error');
+        return;
+    }
+    const ring = [...walkPoints, walkPoints[0]];
+    const geom = { type: 'Polygon', coordinates: [ring] };
+    applyGeoJSON(geom, 'Captured from GPS walk (' + walkPoints.length + ' corners)');
+    toggleWalkMode(false);
+}
 
 const polyStyle = { color: '#F6F4EF', weight: 2.5, fillColor: '#2A6F4E', fillOpacity: 0.3 };
 
@@ -183,7 +562,7 @@ function updateTelemetry(geojsonObj) {
 
     const geom = extractPolygon(geojsonObj);
     if (!geom || geom.type !== 'Polygon' || !geom.coordinates || !geom.coordinates[0]) {
-        statusEl.textContent = 'Invalid (Polygon required)';
+        statusEl.textContent = 'Not a valid field shape';
         statusEl.style.color = 'var(--sev-high)';
         areaEl.textContent = '—';
         vertEl.textContent = '—';
@@ -194,18 +573,109 @@ function updateTelemetry(geojsonObj) {
     const ha = ringAreaHa(ring);
     const verts = Math.max(0, ring.length - 1);
     areaEl.textContent = ha.toFixed(2) + ' ha';
-    vertEl.textContent = verts + ' pts';
+    vertEl.textContent = verts;
 
     if (ha < 1.0 || ha > 1000.0) {
-        statusEl.textContent = 'Out of range (1–1,000 ha)';
+        statusEl.textContent = 'Must be 1 to 1,000 ha';
         statusEl.style.color = 'var(--sev-mod)';
     } else {
-        statusEl.textContent = 'Valid WGS84 Polygon';
+        statusEl.textContent = 'Looks good';
         statusEl.style.color = 'var(--sev-none)';
     }
 }
 
+let currentGeom = null;
+let addMap3d = null;
+
+function initAdd3D() {
+    if (addMap3d) {
+        syncAdd3DBoundary();
+        addMap3d.resize();
+        return;
+    }
+    const c = map.getCenter();
+    addMap3d = new maplibregl.Map({
+        container: 'map-3d',
+        center: [c.lng, c.lat],
+        zoom: Math.max(map.getZoom() - 0.3, 5),
+        pitch: 56,
+        bearing: -15,
+        antialias: true,
+        style: {
+            version: 8,
+            sources: {
+                esriSat: {
+                    type: 'raster',
+                    tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],
+                    tileSize: 256,
+                    attribution: '&copy; Esri'
+                }
+            },
+            layers: [{ id: 'sat-layer', type: 'raster', source: 'esriSat' }]
+        }
+    });
+    addMap3d.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-right');
+    addMap3d.on('load', () => {
+        addMap3d.addSource('farm-boundary', {
+            type: 'geojson',
+            data: { type: 'FeatureCollection', features: [] }
+        });
+        addMap3d.addLayer({
+            id: 'farm-boundary-fill',
+            type: 'fill',
+            source: 'farm-boundary',
+            paint: { 'fill-color': '#2A6F4E', 'fill-opacity': 0.28 }
+        });
+        addMap3d.addLayer({
+            id: 'farm-boundary-line',
+            type: 'line',
+            source: 'farm-boundary',
+            paint: { 'line-color': '#FFFFFF', 'line-width': 3 }
+        });
+        syncAdd3DBoundary();
+    });
+}
+
+function syncAdd3DBoundary() {
+    if (!addMap3d || !addMap3d.getSource('farm-boundary')) return;
+    const geom = extractPolygon(currentGeom);
+    if (!geom) {
+        addMap3d.getSource('farm-boundary').setData({ type: 'FeatureCollection', features: [] });
+        return;
+    }
+    const fc = { type: 'FeatureCollection', features: [{ type: 'Feature', geometry: geom, properties: {} }] };
+    addMap3d.getSource('farm-boundary').setData(fc);
+    const coords = geom.coordinates[0];
+    const bounds = coords.reduce((b, pt) => b.extend(pt), new maplibregl.LngLatBounds(coords[0], coords[0]));
+    addMap3d.fitBounds(bounds, { padding: 70, pitch: 56, duration: 750 });
+}
+
+function setAddViewMode(mode) {
+    document.getElementById('view-2d-btn').classList.toggle('active', mode === '2d');
+    document.getElementById('view-3d-btn').classList.toggle('active', mode === '3d');
+    document.getElementById('map-2d-frame').style.display = mode === '2d' ? 'block' : 'none';
+    document.getElementById('map-3d-frame').classList.toggle('active', mode === '3d');
+    document.getElementById('add-base-group').style.display = mode === '2d' ? 'inline-flex' : 'none';
+    if (mode === '3d') {
+        initAdd3D();
+    } else {
+        setTimeout(() => map.invalidateSize(), 60);
+    }
+}
+
+function resetAdd3D() {
+    if (!addMap3d) return;
+    if (currentGeom) syncAdd3DBoundary();
+    else addMap3d.easeTo({ pitch: 56, bearing: -15, duration: 500 });
+}
+
+function toggleAdd3DPitch() {
+    if (!addMap3d) return;
+    addMap3d.easeTo({ pitch: addMap3d.getPitch() > 20 ? 0 : 60, duration: 450 });
+}
+
 function applyGeoJSON(geojsonObj, sourceLabel) {
+    currentGeom = geojsonObj;
     drawnItems.clearLayers();
     const layer = L.geoJSON(geojsonObj, { style: polyStyle });
     layer.eachLayer(l => drawnItems.addLayer(l));
@@ -217,17 +687,20 @@ function applyGeoJSON(geojsonObj, sourceLabel) {
         document.getElementById('upload-status').textContent = sourceLabel;
     }
     updateTelemetry(geojsonObj);
+    syncAdd3DBoundary();
 }
 
 function clearBoundary() {
+    currentGeom = null;
     drawnItems.clearLayers();
     document.getElementById('boundary_geojson').value = '';
     document.getElementById('geojson-upload').value = '';
-    document.getElementById('upload-status').textContent = 'Supports Polygon, Feature, or FeatureCollection (.geojson, .json)';
-    document.getElementById('geom-status').textContent = 'Awaiting polygon';
+    document.getElementById('upload-status').textContent = 'GeoJSON file (.geojson or .json)';
+    document.getElementById('geom-status').textContent = 'Not drawn yet';
     document.getElementById('geom-status').style.color = 'var(--ink-muted)';
     document.getElementById('geom-area').textContent = '—';
     document.getElementById('geom-vertices').textContent = '—';
+    syncAdd3DBoundary();
 }
 
 function loadDemoBoundary() {
@@ -254,17 +727,21 @@ map.on(L.Draw.Event.CREATED, function(e) {
     drawnItems.clearLayers();
     drawnItems.addLayer(e.layer);
     const geom = e.layer.toGeoJSON().geometry;
+    currentGeom = geom;
     document.getElementById('boundary_geojson').value = JSON.stringify(geom);
-    document.getElementById('upload-status').textContent = 'Captured from interactive map canvas';
+    document.getElementById('upload-status').textContent = 'Drawn on the map';
     updateTelemetry(geom);
+    syncAdd3DBoundary();
 });
 
 map.on(L.Draw.Event.EDITED, function() {
     const layers = drawnItems.getLayers();
     if (layers.length > 0) {
         const geom = layers[0].toGeoJSON().geometry;
+        currentGeom = geom;
         document.getElementById('boundary_geojson').value = JSON.stringify(geom);
         updateTelemetry(geom);
+        syncAdd3DBoundary();
     }
 });
 
@@ -285,8 +762,8 @@ function handleGeoJSONFile(file) {
             const parsed = JSON.parse(ev.target.result);
             applyGeoJSON(parsed, 'Loaded: ' + file.name);
         } catch (err) {
-            document.getElementById('upload-status').textContent = 'Error: Invalid JSON format';
-            document.getElementById('geom-status').textContent = 'Parse error';
+            document.getElementById('upload-status').textContent = 'This is not a valid GeoJSON file';
+            document.getElementById('geom-status').textContent = 'File could not be read';
             document.getElementById('geom-status').style.color = 'var(--sev-high)';
         }
     };

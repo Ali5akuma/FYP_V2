@@ -1,10 +1,9 @@
 {% extends "base.html" %}
-{% block title %}Field Portfolio — Crop Pulse{% endblock %}
+{% block title %}My Fields — Crop Pulse{% endblock %}
 {% block content %}
-{% set ns = namespace(total_area=0.0, completed_scans=0, total_zones=0) %}
+{% set ns = namespace(total_area=0.0, completed_scans=0) %}
 {% for f in farms %}
     {% set ns.total_area = ns.total_area + (f.area_ha or 0) %}
-    {% set ns.total_zones = ns.total_zones + (f.zones | length) %}
     {% for acq in f.acquisitions %}
         {% if acq.status == 'COMPLETED' %}
             {% set ns.completed_scans = ns.completed_scans + 1 %}
@@ -14,38 +13,29 @@
 
 <div class="page-header">
     <div>
-        <div class="breadcrumb"><span>Workspace</span><span class="breadcrumb-sep">/</span><span>Field Portfolio</span></div>
-        <h1 class="page-title">Field Portfolio</h1>
-        <p class="page-subtitle">Registered agricultural parcels and Sentinel-2 stress monitoring status.</p>
+        <h1 class="page-title">My Fields</h1>
+        <p class="page-subtitle">Choose a field to see its crop health and weather.</p>
     </div>
     <div class="header-actions">
         <a href="/farms/add" class="btn btn-primary">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-            Register Parcel
+            Add Field
         </a>
     </div>
 </div>
 
 <div class="kpi-strip">
     <div class="kpi-cell">
-        <span class="kpi-label">Registered Parcels</span>
+        <span class="kpi-label">Fields</span>
         <span class="kpi-value">{{ farms | length }}</span>
-        <span class="kpi-sub">Active boundaries</span>
     </div>
     <div class="kpi-cell">
-        <span class="kpi-label">Monitored Area</span>
-        <span class="kpi-value accent">{{ '%.1f' % ns.total_area }} <span style="font-size:0.9rem; font-weight:500;">ha</span></span>
-        <span class="kpi-sub">Geodesic WGS84</span>
+        <span class="kpi-label">Total area</span>
+        <span class="kpi-value">{{ '%.1f' % ns.total_area }} <span style="font-size:0.9rem; font-weight:500;">ha</span></span>
     </div>
     <div class="kpi-cell">
-        <span class="kpi-label">Completed Scans</span>
+        <span class="kpi-label">Health checks done</span>
         <span class="kpi-value">{{ ns.completed_scans }}</span>
-        <span class="kpi-sub">Sentinel-2 L2A passes</span>
-    </div>
-    <div class="kpi-cell">
-        <span class="kpi-label">Diagnostic Zones</span>
-        <span class="kpi-value">{{ ns.total_zones }}</span>
-        <span class="kpi-sub">100m spatial cells</span>
     </div>
 </div>
 
@@ -53,18 +43,17 @@
 <div class="surface">
     <div class="surface-header">
         <div>
-            <div class="surface-title">Spatial Overview</div>
-            <div class="surface-caption">Click any parcel polygon to inspect boundary telemetry and satellite history.</div>
+            <div class="surface-title">Map</div>
+            <div class="surface-caption">Click a field to open it.</div>
         </div>
         <div class="segmented">
             <button type="button" class="seg-btn active" id="base-sat" onclick="setPortfolioBase('sat')">Satellite</button>
-            <button type="button" class="seg-btn" id="base-map" onclick="setPortfolioBase('map')">Terrain</button>
+            <button type="button" class="seg-btn" id="base-map" onclick="setPortfolioBase('map')">Street</button>
         </div>
     </div>
     <div class="surface-body" style="padding:0.85rem;">
         <div class="map-frame">
             <div id="portfolio-map"></div>
-            <div class="map-coords-chip" id="portfolio-coords">Hover map for coordinates</div>
         </div>
     </div>
 </div>
@@ -72,24 +61,24 @@
 <div class="surface">
     <div class="surface-header">
         <div>
-            <div class="surface-title">Parcel Directory</div>
-            <div class="surface-caption"><span id="visible-count">{{ farms | length }}</span> of {{ farms | length }} parcels shown</div>
+            <div class="surface-title">All fields</div>
+            <div class="surface-caption"><span id="visible-count">{{ farms | length }}</span> of {{ farms | length }} shown</div>
         </div>
         <div class="search-wrap">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-            <input type="text" class="search-input" id="parcel-search" placeholder="Filter by name or crop…">
+            <input type="text" class="search-input" id="parcel-search" placeholder="Search name or crop…">
         </div>
     </div>
     <div class="table-wrap">
         <table class="data-table" id="parcel-table">
             <thead>
                 <tr>
-                    <th>Parcel</th>
-                    <th>Crop</th>
-                    <th>Area</th>
-                    <th>Planted</th>
-                    <th>Latest Scan</th>
-                    <th style="text-align:right;">Actions</th>
+                    <th>Field</th>
+                    <th class="wide-only">Crop</th>
+                    <th class="wide-only">Area</th>
+                    <th class="wide-only">Planted</th>
+                    <th>Last health check</th>
+                    <th></th>
                 </tr>
             </thead>
             <tbody>
@@ -100,23 +89,22 @@
                     onclick="if(!event.target.closest('a')) location.href='/farms/{{ farm.id }}'">
                     <td>
                         <div style="font-weight:600; color:var(--ink-primary);">{{ farm.name }}</div>
-                        <div class="mono" style="font-size:0.72rem; color:var(--ink-muted);">ID #{{ '%03d' % farm.id }} · {{ farm.zones | length }} zones</div>
                     </td>
-                    <td><span class="pill">{{ farm.crop_type }}</span></td>
-                    <td class="mono">{{ '%.2f' % farm.area_ha }} ha</td>
-                    <td class="mono" style="color:var(--ink-secondary);">{{ farm.planting_date }}</td>
+                    <td class="wide-only"><span class="pill">{{ farm.crop_type }}</span></td>
+                    <td class="mono wide-only">{{ '%.1f' % farm.area_ha }} ha</td>
+                    <td class="mono wide-only" style="color:var(--ink-secondary);">{{ farm.planting_date }}</td>
                     <td>
                         {% if latest_acq %}
-                            <span class="severity-badge severity-{{ latest_acq.status }}">{{ latest_acq.status }}</span>
+                            <span class="severity-badge severity-{{ latest_acq.status }}">{{ {'COMPLETED': 'Done', 'FAILED': 'Did not finish'}.get(latest_acq.status, 'In progress') }}</span>
                         {% else %}
-                            <span class="severity-badge severity-UNDETERMINED">NO SCANS</span>
+                            <span class="severity-badge severity-UNDETERMINED">Not checked yet</span>
                         {% endif %}
                     </td>
                     <td style="text-align:right; white-space:nowrap;">
                         {% if farm.observations %}
-                            <a href="/analysis/{{ farm.id }}/results" class="btn btn-secondary btn-sm">Results</a>
+                            <a href="/analysis/{{ farm.id }}/results" class="btn btn-secondary btn-sm">Crop health</a>
                         {% endif %}
-                        <a href="/farms/{{ farm.id }}" class="btn btn-ghost btn-sm">Inspect →</a>
+                        <a href="/farms/{{ farm.id }}" class="btn btn-ghost btn-sm{{ ' wide-only' if farm.observations }}">Open</a>
                     </td>
                 </tr>
                 {% endfor %}
@@ -134,11 +122,11 @@
                 <polyline points="2 12 12 17 22 12"></polyline>
             </svg>
         </div>
-        <h2 class="empty-title">No agricultural parcels registered</h2>
+        <h2 class="empty-title">No fields yet</h2>
         <p class="empty-desc">
-            Draw a farm boundary on satellite imagery or upload a GeoJSON polygon to run your first Sentinel-2 stress analysis.
+            Draw your field on the map to see its crop health and weather.
         </p>
-        <a href="/farms/add" class="btn btn-primary">Register Your First Parcel</a>
+        <a href="/farms/add" class="btn btn-primary">Add your first field</a>
     </div>
 </div>
 {% endif %}
@@ -175,14 +163,14 @@ portfolioFarms.forEach(f => {
     try {
         const layer = L.geoJSON(f.boundary, {
             style: {
-                color: '#F6F4EF',
+                color: '#FFFFFF',
                 weight: 2.2,
-                fillColor: '#2A6F4E',
+                fillColor: '#2F8F5B',
                 fillOpacity: 0.32
             }
         });
         layer.bindTooltip(
-            '<strong>' + f.name + '</strong><br><span style="font-family:var(--font-mono);font-size:11px;">' + f.crop + ' · ' + f.area.toFixed(2) + ' ha</span>',
+            '<strong>' + f.name + '</strong><br><span>' + f.crop + ' · ' + f.area.toFixed(2) + ' ha</span>',
             { sticky: true }
         );
         layer.on('mouseover', () => layer.setStyle({ fillOpacity: 0.52, weight: 3 }));
@@ -195,11 +183,6 @@ portfolioFarms.forEach(f => {
 if (group.getLayers().length > 0) {
     pMap.fitBounds(group.getBounds(), { padding: [36, 36], maxZoom: 15 });
 }
-
-pMap.on('mousemove', e => {
-    document.getElementById('portfolio-coords').textContent =
-        e.latlng.lat.toFixed(5) + '° N, ' + e.latlng.lng.toFixed(5) + '° E';
-});
 
 function setPortfolioBase(mode) {
     if (mode === 'sat') {

@@ -3,7 +3,6 @@
 {% block auth_content %}
 <div class="auth-split">
     <section class="auth-visual">
-        <div class="auth-visual-grid"></div>
         <div style="position:relative; z-index:2; display:flex; align-items:center; gap:0.65rem;">
             <span class="brand-mark" style="background:rgba(246,244,239,0.12); border:1px solid rgba(246,244,239,0.2);">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
@@ -17,37 +16,20 @@
         </div>
 
         <div class="auth-visual-content">
-            <div class="auth-kicker">
-                <span class="live-dot" style="background:#6EE7B7;"></span>
-                Field Registration · GeoJSON Ready
-            </div>
-            <h1 class="auth-headline">Map your fields once. Track stress automatically.</h1>
+            <h1 class="auth-headline">Draw your field once. Check it any time.</h1>
             <p class="auth-desc">
-                Draw parcel boundaries directly on satellite imagery or import standard GeoJSON
-                polygons between 1 and 1,000 hectares for automated zone-level spectral diagnostics.
+                Mark your field on the map and Crop Pulse will show its crop health and the local weather
+                in plain words.
             </p>
         </div>
 
-        <div class="auth-telemetry-grid">
-            <div class="auth-telemetry-cell">
-                <div class="auth-telemetry-label">Parcel Range</div>
-                <div class="auth-telemetry-val">1 – 1,000 ha</div>
-            </div>
-            <div class="auth-telemetry-cell">
-                <div class="auth-telemetry-label">Cloud Mask</div>
-                <div class="auth-telemetry-val">SCL Filtered</div>
-            </div>
-            <div class="auth-telemetry-cell">
-                <div class="auth-telemetry-label">Output</div>
-                <div class="auth-telemetry-val">Z-Score Maps</div>
-            </div>
-        </div>
+        <div></div>
     </section>
 
     <section class="auth-form-pane">
         <div class="auth-card">
             <h2 class="auth-card-title">Create account</h2>
-            <p class="auth-card-sub">Set up your operator workspace to begin monitoring parcels.</p>
+            <p class="auth-card-sub">It takes a name, an email and a password.</p>
 
             {% if error %}
             <div class="alert alert-error">{{ error }}</div>
@@ -56,7 +38,7 @@
             <form method="post" action="/api/auth/register" autocomplete="off">
                 <div class="form-group">
                     <label class="form-label" for="username">Username</label>
-                    <input class="form-input" type="text" name="username" id="username" required autofocus placeholder="e.g. ali_agronomy">
+                    <input class="form-input" type="text" name="username" id="username" required autofocus placeholder="Choose a username">
                 </div>
                 <div class="form-group">
                     <label class="form-label" for="email">Email address</label>

@@ -1,0 +1,30 @@
+/* Land type notice. Uses the design tokens from style.css. */
+
+.land-check {
+    display: flex;
+    gap: 0.85rem;
+    padding: 1rem 1.25rem;
+    margin-bottom: 1.25rem;
+    border: 1px solid var(--sev-undet-border);
+    border-radius: var(--radius-md);
+    background: var(--sev-undet-bg);
+    color: var(--ink-primary);
+    font-size: 0.92rem;
+}
+.land-icon { flex-shrink: 0; color: var(--sev-undet); }
+.land-icon svg { display: block; width: 24px; height: 24px; }
+.land-body { min-width: 0; }
+.land-title { font-size: 0.98rem; font-weight: 700; letter-spacing: -0.01em; }
+.land-stopped { font-weight: 700; color: var(--sev-high); }
+.land-cover { margin-top: 0.35rem; }
+.land-source { margin-top: 0.5rem; font-size: 0.82rem; color: var(--ink-secondary); }
+.land-source summary { width: fit-content; cursor: pointer; }
+.land-source a { text-decoration: underline; }
+.land-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 0.75rem; }
+
+.land-farmland { background: var(--sev-none-bg); border-color: var(--sev-none-border); }
+.land-farmland .land-icon { color: var(--sev-none); }
+.land-mixed, .land-confirmed { background: var(--sev-low-bg); border-color: var(--sev-low-border); }
+.land-mixed .land-icon, .land-confirmed .land-icon { color: var(--sev-low); }
+.land-not_farmland:not(.land-confirmed) { background: var(--sev-high-bg); border-color: var(--sev-high-border); }
+.land-not_farmland:not(.land-confirmed) .land-icon { color: var(--sev-high); }

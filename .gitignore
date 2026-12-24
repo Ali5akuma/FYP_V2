@@ -23,3 +23,5 @@ backups/
 .previous
 .release.lock
 .vscode/
+
+ansible/inventory.yml

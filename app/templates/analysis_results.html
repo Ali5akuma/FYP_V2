@@ -1,244 +1,294 @@
 {% extends "base.html" %}
-{% block title %}Analysis — {{ farm.name }} — Crop Pulse{% endblock %}
+{% block title %}Crop health — {{ farm.name }} — Crop Pulse{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" />
+<link rel="stylesheet" href="/static/land_check.css">
+<link rel="stylesheet" href="/static/results.css">
+{% endblock %}
 {% block content %}
+{% set s = farm_summary %}
+{% set level_names = {'NO_STRESS': 'Healthy', 'LOW': 'Low', 'MODERATE': 'Moderate', 'HIGH': 'High', 'UNDETERMINED': 'No clear view'} %}
+{% set action_names = {'LOW': 'Keep an eye on it', 'MODERATE': 'Check soon', 'HIGH': 'Check first'} %}
 {% set ndvi_anomalous = zone_data | selectattr('ndvi_stress') | selectattr('ndvi_stress.is_anomalous') | list | length %}
 {% set ndwi_anomalous = zone_data | selectattr('ndwi_stress') | selectattr('ndwi_stress.is_anomalous') | list | length %}
 
 <div class="page-header">
     <div>
         <div class="breadcrumb">
-            <a href="/">Field Portfolio</a>
+            <a href="/">My Fields</a>
             <span class="breadcrumb-sep">/</span>
             <a href="/farms/{{ farm.id }}">{{ farm.name }}</a>
             <span class="breadcrumb-sep">/</span>
-            <span>Analysis #{{ observation.id }}</span>
+            <span>Crop health</span>
         </div>
-        <h1 class="page-title">{{ farm.name }} — Stress Analysis</h1>
-        <div class="meta-strip">
-            <span class="meta-item"><span class="meta-label">Scene</span> <strong class="mono" title="{{ acquisition.scene_id }}">{{ acquisition.scene_id[:36] }}{% if acquisition.scene_id|length > 36 %}…{% endif %}</strong></span>
-            <span class="meta-item"><span class="meta-label">Acquired</span> <strong class="mono">{{ acquisition.acquisition_date.strftime('%Y-%m-%d') if acquisition.acquisition_date else '—' }}</strong></span>
-            <span class="meta-item"><span class="meta-label">Cloud</span> <strong class="mono">{{ '%.1f%%' % acquisition.cloud_cover if acquisition.cloud_cover is not none else '—' }}</strong></span>
-            <span class="meta-item"><span class="meta-label">Valid Pixels</span> <strong class="mono">{{ '%.1f%%' % (observation.valid_pixel_ratio * 100) }}</strong></span>
-        </div>
+        <h1 class="page-title">{{ farm.name }}</h1>
+        <p class="page-subtitle">
+            {{ farm.crop_type | capitalize }} · {{ '%.1f' % farm.area_ha }} ha ({{ '%.0f' % (farm.area_ha * 2.47105) }} acres)
+            {%- if acquisition and acquisition.acquisition_date %} · Satellite picture from {{ acquisition.acquisition_date.day }} {{ acquisition.acquisition_date.strftime('%b %Y') }}{% endif %}
+        </p>
     </div>
     <div class="header-actions">
-        <button type="button" class="btn btn-secondary" onclick="exportCSV()">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
-            Export CSV
-        </button>
-        <a href="/farms/{{ farm.id }}" class="btn btn-primary">Back to Parcel</a>
+        <a href="/farms/{{ farm.id }}" class="btn btn-secondary">Back to field</a>
     </div>
 </div>
 
-<div class="kpi-strip">
-    <div class="kpi-cell">
-        <span class="kpi-label">Analyzed Zones</span>
-        <span class="kpi-value">{{ zone_data | length }}</span>
-        <span class="kpi-sub">100m grid cells</span>
-    </div>
-    <div class="kpi-cell">
-        <span class="kpi-label">Valid Pixel Ratio</span>
-        <span class="kpi-value accent">{{ '%.1f' % (observation.valid_pixel_ratio * 100) }}%</span>
-        <span class="kpi-sub">Post cloud-mask</span>
-    </div>
-    <div class="kpi-cell">
-        <span class="kpi-label">NDVI Anomalies</span>
-        <span class="kpi-value {% if ndvi_anomalous > 0 %}alert-text{% else %}accent{% endif %}">{{ ndvi_anomalous }}</span>
-        <span class="kpi-sub">Vegetation vigor</span>
-    </div>
-    <div class="kpi-cell">
-        <span class="kpi-label">NDWI Anomalies</span>
-        <span class="kpi-value {% if ndwi_anomalous > 0 %}alert-text{% else %}accent{% endif %}">{{ ndwi_anomalous }}</span>
-        <span class="kpi-sub">Canopy moisture</span>
-    </div>
-    <div class="kpi-cell">
-        <span class="kpi-label">Total Area</span>
-        <span class="kpi-value">{{ '%.1f' % farm.area_ha }} <span style="font-size:0.88rem; font-weight:500;">ha</span></span>
-        <span class="kpi-sub">{{ farm.crop_type | capitalize }}</span>
-    </div>
-</div>
+{% if land and land.level != 'farmland' %}
+{% with on_results = true %}{% include "_land_check.html" %}{% endwith %}
+{% endif %}
 
-<div class="surface" style="overflow:hidden;">
-    <div class="surface-header">
-        <div>
-            <div class="surface-title">Spatial Stress Inspector</div>
-            <div class="surface-caption">Hover or click any zone to inspect spectral distribution and z-score deviation.</div>
+<section class="health health-{{ s.overall_level }}" aria-label="Crop health result">
+    <span class="health-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            {% if s.overall_level in ('NO_STRESS', 'LOW') %}<path d="m5 12.5 4.5 4.5L19 7.5"/>
+            {% elif s.overall_level == 'UNDETERMINED' %}<path d="M7 18h10a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.1 11.1 3.5 3.5 0 0 0 7 18Z"/>
+            {% else %}<path d="M12 6v7M12 17.5h.01"/>{% endif %}
+        </svg>
+    </span>
+    <div>
+        <div class="health-label">{{ s.overall_label }}</div>
+        <h2 class="health-headline">{{ s.headline }}</h2>
+        <p class="health-text">{{ s.subline }}</p>
+        {% if s.confidence_level != 'high' and s.overall_level != 'UNDETERMINED' %}
+        <p class="health-caution"><strong>{{ s.confidence_label }}.</strong> {{ s.confidence_note }}</p>
+        {% endif %}
+    </div>
+</section>
+
+<div class="results-grid">
+    <section class="surface results-map-card" id="map-card" aria-labelledby="map-title">
+        <div class="surface-header">
+            <h2 class="surface-title" id="map-title">Field map</h2>
+            <button type="button" class="btn btn-ghost btn-sm" id="map-options-btn" aria-expanded="false" aria-controls="map-options" onclick="toggleMapOptions()">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>
+                Map options
+            </button>
         </div>
-        <div style="display:flex; align-items:center; gap:0.75rem; flex-wrap:wrap;">
-            <div class="segmented" role="tablist">
-                <button type="button" class="seg-btn active" id="btn-ndvi" onclick="showLayer('ndvi')">NDVI Stress</button>
-                <button type="button" class="seg-btn" id="btn-ndwi" onclick="showLayer('ndwi')">NDWI Moisture</button>
-                <button type="button" class="seg-btn" id="btn-boundary" onclick="showLayer('boundary')">Boundary Only</button>
+        <div class="map-options" id="map-options" hidden>
+            <div class="segmented" role="group" aria-label="What the colours show">
+                <button type="button" class="seg-btn active" id="btn-overall" onclick="showLayer('overall')">Overall</button>
+                <button type="button" class="seg-btn" id="btn-ndvi" onclick="showLayer('ndvi')">Greenness</button>
+                <button type="button" class="seg-btn" id="btn-ndwi" onclick="showLayer('ndwi')">Leaf moisture</button>
+                <button type="button" class="seg-btn" id="btn-boundary" onclick="showLayer('boundary')">No colours</button>
             </div>
-            <div class="segmented">
+            <div class="segmented" id="res-base-group" role="group" aria-label="Background">
                 <button type="button" class="seg-btn active" id="res-sat" onclick="setResBase('sat')">Satellite</button>
-                <button type="button" class="seg-btn" id="res-osm" onclick="setResBase('osm')">Map</button>
+                <button type="button" class="seg-btn" id="res-osm" onclick="setResBase('osm')">Street</button>
             </div>
-            <label style="display:inline-flex; align-items:center; gap:0.4rem; font-size:0.74rem; color:var(--ink-muted);">
-                <span>Opacity</span>
-                <input type="range" min="20" max="90" value="62" id="opacity-slider" oninput="updateOpacity(this.value)" style="width:72px; accent-color:var(--accent);">
+            <div class="segmented" role="group" aria-label="View">
+                <button type="button" class="seg-btn active" id="res-view-2d" onclick="setResViewMode('2d')">Flat</button>
+                <button type="button" class="seg-btn" id="res-view-3d" onclick="setResViewMode('3d')">3D</button>
+            </div>
+            <label class="map-opacity">
+                <span>Colour strength</span>
+                <input type="range" min="20" max="90" value="62" id="opacity-slider" oninput="updateOpacity(this.value)">
             </label>
         </div>
-    </div>
 
-    <div class="inspector-grid">
-        <div style="position:relative;">
-            <div id="results-map"></div>
-            <div class="map-coords-chip" id="res-coords">Hover map for coordinates</div>
+        <div id="results-map-2d-wrap"><div id="results-map"></div></div>
+        <div class="map-3d-frame" id="results-map-3d-wrap">
+            <div id="results-map-3d" class="map-3d-canvas"></div>
+            <div class="map-3d-hint">Right-drag or Ctrl+drag to tilt and turn</div>
+            <div class="map-3d-actions">
+                <button type="button" class="map-3d-btn" onclick="resetRes3D()">Reset view</button>
+                <button type="button" class="map-3d-btn" onclick="toggleRes3DPitch()">Top / Tilt</button>
+            </div>
         </div>
 
-        <aside class="inspector-panel" id="zone-inspector">
-            <div class="inspector-empty" id="inspector-empty">
-                <div style="font-weight:600; color:var(--ink-secondary); margin-bottom:0.35rem;">Zone Telemetry</div>
-                Hover or click any grid cell on the map—or select a row in the table below—to inspect detailed NDVI and NDWI statistics.
-            </div>
-            <div id="inspector-detail" style="display:none;">
-                <div style="display:flex; justify-content:space-between; align-items:center; padding-bottom:0.75rem; border-bottom:1px solid var(--border); margin-bottom:0.85rem;">
-                    <div>
-                        <div class="mono" style="font-size:1.15rem; font-weight:700;" id="ins-code">—</div>
-                        <div class="mono" style="font-size:0.74rem; color:var(--ink-muted);" id="ins-area">—</div>
-                    </div>
-                    <span class="severity-badge" id="ins-active-badge">—</span>
-                </div>
-
-                <div style="margin-bottom:1rem;">
-                    <div class="rail-section-label" style="padding:0 0 0.4rem;">NDVI · Vegetation Vigor</div>
-                    <div class="telemetry-kv"><span>Mean / Median</span><span id="ins-ndvi-mean">—</span></div>
-                    <div class="telemetry-kv"><span>Std / Range</span><span id="ins-ndvi-range">—</span></div>
-                    <div class="telemetry-kv"><span>Z-Score</span><span id="ins-ndvi-z">—</span></div>
-                    <div class="telemetry-kv"><span>Rel. Deviation</span><span id="ins-ndvi-rel">—</span></div>
-                    <div class="telemetry-kv"><span>Classification</span><span id="ins-ndvi-sev">—</span></div>
-                </div>
-
-                <div>
-                    <div class="rail-section-label" style="padding:0 0 0.4rem;">NDWI · Canopy Moisture</div>
-                    <div class="telemetry-kv"><span>Mean / Median</span><span id="ins-ndwi-mean">—</span></div>
-                    <div class="telemetry-kv"><span>Std / Range</span><span id="ins-ndwi-range">—</span></div>
-                    <div class="telemetry-kv"><span>Z-Score</span><span id="ins-ndwi-z">—</span></div>
-                    <div class="telemetry-kv"><span>Rel. Deviation</span><span id="ins-ndwi-rel">—</span></div>
-                    <div class="telemetry-kv"><span>Classification</span><span id="ins-ndwi-sev">—</span></div>
-                </div>
-            </div>
-        </aside>
-    </div>
-
-    <div class="legend-bar">
-        <span class="mono" style="font-size:0.7rem; text-transform:uppercase; letter-spacing:0.06em; color:var(--ink-muted); font-weight:600;">Severity Ramp</span>
-        <div class="legend-items">
-            <span class="legend-item"><span class="legend-swatch" style="background:#2A6F4E;"></span>No Stress</span>
-            <span class="legend-item"><span class="legend-swatch" style="background:#D4A12A;"></span>Low [L]</span>
-            <span class="legend-item"><span class="legend-swatch" style="background:#D66924;"></span>Moderate [M]</span>
-            <span class="legend-item"><span class="legend-swatch" style="background:#C43434;"></span>High [H]</span>
-            <span class="legend-item"><span class="legend-swatch" style="background:#8F968F;"></span>Undetermined [?]</span>
+        <div class="legend-items results-legend">
+            {% for key, label in (('NO_STRESS', 'Healthy'), ('LOW', 'Keep an eye on it'), ('MODERATE', 'Check soon'), ('HIGH', 'Check first'), ('UNDETERMINED', 'No clear view')) %}
+            <span class="legend-item"><span class="legend-swatch swatch-{{ key }}"></span>{{ label }}</span>
+            {% endfor %}
         </div>
+    </section>
+
+    <div>
+        <section class="surface" aria-labelledby="todo-title">
+            <div class="surface-body">
+                <h2 class="surface-title" id="todo-title">What to do</h2>
+                <ul class="todo-list">
+                    {% for step in s.next_steps %}<li>{{ step }}</li>{% endfor %}
+                </ul>
+            </div>
+        </section>
+
+        {% if s.priority_zones %}
+        {% set more = s.flagged_total - (s.priority_zones | length) %}
+        <section class="surface" aria-labelledby="spots-title">
+            <div class="surface-body">
+                <h2 class="surface-title" id="spots-title">Where to look</h2>
+                <div class="spot-list">
+                    {% for pz in s.priority_zones %}
+                    <button type="button" class="spot" onclick="focusZone('{{ pz.code }}', true)">
+                        <span class="spot-num swatch-{{ pz.severity }}">{{ loop.index }}</span>
+                        <span class="spot-text">
+                            <strong>{{ pz.where or 'Zone ' ~ pz.code }}</strong>
+                            <span>{{ pz.reason }}</span>
+                        </span>
+                        <span class="spot-action">{{ action_names[pz.severity] }}</span>
+                    </button>
+                    {% endfor %}
+                </div>
+                {% if more > 0 %}
+                <p class="spot-more">{{ more }} more weak spot{{ 's are' if more > 1 else ' is' }} coloured on the map.</p>
+                {% endif %}
+            </div>
+        </section>
+        {% endif %}
     </div>
 </div>
 
-<div class="surface">
-    <div class="surface-header">
-        <div>
-            <div class="surface-title">Zone Telemetry Breakdown</div>
-            <div class="surface-caption">Click any row to focus that zone on the map above.</div>
-        </div>
-        <div style="display:flex; align-items:center; gap:0.65rem; flex-wrap:wrap;">
-            <div class="segmented">
-                <button type="button" class="seg-btn active" id="flt-all" onclick="filterZones('all')">All ({{ zone_data | length }})</button>
-                <button type="button" class="seg-btn" id="flt-anom" onclick="filterZones('anomalous')">Anomalous Only</button>
+<p class="results-note">This is a guide from satellite pictures. Always check the field yourself before you water, spray or fertilise.</p>
+
+<details class="surface details" id="full-details">
+    <summary>
+        <span>
+            <span class="surface-title">Full details</span>
+            <span class="surface-caption">Measurements, possible reasons and satellite information</span>
+        </span>
+        <svg class="details-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+    </summary>
+
+    <div class="details-section">
+        <h3>Field averages</h3>
+        <div class="averages">
+            <div class="plain-metric">
+                <div class="plain-metric-head"><span>Plant greenness (NDVI)</span><span class="mono">{{ '%.2f' % s.avg_ndvi if s.avg_ndvi is not none else '—' }}</span></div>
+                <div class="plain-metric-desc">{{ s.ndvi_plain }}</div>
             </div>
-            <div class="search-wrap">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-                <input type="text" class="search-input" id="zone-search" placeholder="Search zone code…" style="width:170px;">
+            <div class="plain-metric">
+                <div class="plain-metric-head"><span>Leaf moisture (NDWI)</span><span class="mono">{{ '%.2f' % s.avg_ndwi if s.avg_ndwi is not none else '—' }}</span></div>
+                <div class="plain-metric-desc">{{ s.ndwi_plain }}</div>
             </div>
         </div>
+        <div class="summary-meter" aria-hidden="true">
+            <div class="meter-seg swatch-NO_STRESS" style="width:{{ s.bars.healthy_pct }}%;"></div>
+            <div class="meter-seg swatch-LOW" style="width:{{ s.bars.watch_pct }}%;"></div>
+            <div class="meter-seg swatch-HIGH" style="width:{{ s.bars.alert_pct }}%;"></div>
+            <div class="meter-seg swatch-UNDETERMINED" style="width:{{ s.bars.undet_pct }}%;"></div>
+        </div>
+        <p class="meter-text">
+            {{ s.total_zones }} zones:
+            {% for key in ('NO_STRESS', 'LOW', 'MODERATE', 'HIGH', 'UNDETERMINED') %}<strong>{{ s.counts[key] }}</strong> {{ level_names[key] | lower }}{% if key in ('LOW', 'MODERATE', 'HIGH') %} stress{% endif %}{% if not loop.last %} · {% endif %}{% endfor %}
+        </p>
     </div>
-    <div class="table-wrap">
-        <table class="data-table" id="zone-table">
-            <thead>
-                <tr>
-                    <th>Zone</th>
-                    <th>Area (ha)</th>
-                    <th>NDVI Mean</th>
-                    <th>NDVI Std</th>
-                    <th>NDVI Z</th>
-                    <th>NDVI Stress</th>
-                    <th>NDWI Mean</th>
-                    <th>NDWI Std</th>
-                    <th>NDWI Z</th>
-                    <th>NDWI Stress</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for zd in zone_data %}
-                {% set is_any_anom = (zd.ndvi_stress and zd.ndvi_stress.is_anomalous) or (zd.ndwi_stress and zd.ndwi_stress.is_anomalous) %}
-                <tr class="clickable-row zone-row"
-                    data-code="{{ zd.zone.code }}"
-                    data-anomalous="{{ 'true' if is_any_anom else 'false' }}"
-                    onclick="focusZone('{{ zd.zone.code }}', this)">
-                    <td class="mono" style="font-weight:600;">{{ zd.zone.code }}</td>
-                    <td class="mono">{{ '%.3f' % zd.zone.area_ha }}</td>
-                    <td class="mono">
-                        {% if zd.ndvi and zd.ndvi.mean is not none %}
-                            {% set ndvi_pct = (((zd.ndvi.mean + 0.2) / 1.1) * 100) | round | int %}
-                            <div class="metric-bar-cell">
-                                <span>{{ '%.4f' % zd.ndvi.mean }}</span>
-                                <span class="micro-bar"><span class="micro-bar-fill" style="width:{{ [0, [ndvi_pct, 100] | min] | max }}%; background:var(--sev-none);"></span></span>
-                            </div>
-                        {% else %}—{% endif %}
-                    </td>
-                    <td class="mono" style="color:var(--ink-secondary);">{{ '%.4f' % zd.ndvi.std if zd.ndvi and zd.ndvi.std is not none else '—' }}</td>
-                    <td class="mono">{{ '%.2f' % zd.ndvi_stress.z_score if zd.ndvi_stress and zd.ndvi_stress.z_score is not none else '—' }}</td>
-                    <td>
-                        <span class="severity-badge severity-{{ zd.ndvi_stress.severity if zd.ndvi_stress else 'UNDETERMINED' }}">
-                            {{ zd.ndvi_stress.severity if zd.ndvi_stress else 'N/A' }}
-                        </span>
-                    </td>
-                    <td class="mono">
-                        {% if zd.ndwi and zd.ndwi.mean is not none %}
-                            {% set ndwi_pct = (((zd.ndwi.mean + 0.5) / 1.0) * 100) | round | int %}
-                            <div class="metric-bar-cell">
-                                <span>{{ '%.4f' % zd.ndwi.mean }}</span>
-                                <span class="micro-bar"><span class="micro-bar-fill" style="width:{{ [0, [ndwi_pct, 100] | min] | max }}%; background:#2C6E8A;"></span></span>
-                            </div>
-                        {% else %}—{% endif %}
-                    </td>
-                    <td class="mono" style="color:var(--ink-secondary);">{{ '%.4f' % zd.ndwi.std if zd.ndwi and zd.ndwi.std is not none else '—' }}</td>
-                    <td class="mono">{{ '%.2f' % zd.ndwi_stress.z_score if zd.ndwi_stress and zd.ndwi_stress.z_score is not none else '—' }}</td>
-                    <td>
-                        <span class="severity-badge severity-{{ zd.ndwi_stress.severity if zd.ndwi_stress else 'UNDETERMINED' }}">
-                            {{ zd.ndwi_stress.severity if zd.ndwi_stress else 'N/A' }}
-                        </span>
-                    </td>
-                </tr>
+
+    <div class="details-section">
+        <h3>Possible reasons</h3>
+        <p class="details-hint">These are guesses from the readings, not a diagnosis.</p>
+        <ul class="summary-list">
+            {% for cause in s.possible_causes %}<li>{{ cause }}</li>{% endfor %}
+        </ul>
+    </div>
+
+    <div class="details-section">
+        <h3>Satellite information</h3>
+        <dl class="facts">
+            <div><dt>Picture taken</dt><dd>{{ acquisition.acquisition_date.strftime('%Y-%m-%d') if acquisition and acquisition.acquisition_date else '—' }}</dd></div>
+            <div><dt>Cloud cover</dt><dd>{{ '%.1f%%' % acquisition.cloud_cover if acquisition and acquisition.cloud_cover is not none else '—' }}</dd></div>
+            <div><dt>Valid pixels</dt><dd>{{ '%.1f%%' % (observation.valid_pixel_ratio * 100) if observation.valid_pixel_ratio is not none else '—' }}</dd></div>
+            <div><dt>NDVI anomalies</dt><dd>{{ ndvi_anomalous }}</dd></div>
+            <div><dt>NDWI anomalies</dt><dd>{{ ndwi_anomalous }}</dd></div>
+            <div><dt>Source</dt><dd>Sentinel-2 L2A, 10 m</dd></div>
+            <div class="facts-wide"><dt>Scene</dt><dd>{{ acquisition.scene_id if acquisition else '—' }}</dd></div>
+        </dl>
+    </div>
+
+    <div class="details-section">
+        <div class="details-tools">
+            <div>
+                <h3>Every zone</h3>
+                <p class="details-hint">The field is split into 100 m squares. Choose a row to see its readings.</p>
+            </div>
+            <div class="header-actions">
+                <div class="segmented">
+                    <button type="button" class="seg-btn active" id="flt-all" onclick="filterZones('all')">All ({{ zone_data | length }})</button>
+                    <button type="button" class="seg-btn" id="flt-anom" onclick="filterZones('anomalous')">Weak only</button>
+                </div>
+                <div class="search-wrap">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                    <input type="text" class="search-input" id="zone-search" placeholder="Search zone…" aria-label="Search zone code">
+                </div>
+                <button type="button" class="btn btn-secondary btn-sm" onclick="exportCSV()">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                    Export CSV
+                </button>
+            </div>
+        </div>
+
+        <div class="zones-grid">
+            <div class="table-wrap zone-scroll">
+                <table class="data-table" id="zone-table">
+                    <thead>
+                        <tr><th>Zone</th><th>Area (ha)</th><th>NDVI</th><th>Greenness stress</th><th>NDWI</th><th>Moisture stress</th></tr>
+                    </thead>
+                    <tbody>
+                        {% for zd in zone_data %}
+                        {% set is_any_anom = (zd.ndvi_stress and zd.ndvi_stress.is_anomalous) or (zd.ndwi_stress and zd.ndwi_stress.is_anomalous) %}
+                        {% set n_sev = zd.ndvi_stress.severity if zd.ndvi_stress else 'UNDETERMINED' %}
+                        {% set w_sev = zd.ndwi_stress.severity if zd.ndwi_stress else 'UNDETERMINED' %}
+                        <tr class="clickable-row zone-row" data-code="{{ zd.zone.code }}" data-anomalous="{{ 'true' if is_any_anom else 'false' }}">
+                            <td><button type="button" class="zone-link">{{ zd.zone.code }}</button></td>
+                            <td class="mono">{{ '%.2f' % zd.zone.area_ha }}</td>
+                            <td class="mono">{{ '%.3f' % zd.ndvi.mean if zd.ndvi and zd.ndvi.mean is not none else '—' }}</td>
+                            <td><span class="severity-badge severity-{{ n_sev }}">{{ level_names[n_sev] }}</span></td>
+                            <td class="mono">{{ '%.3f' % zd.ndwi.mean if zd.ndwi and zd.ndwi.mean is not none else '—' }}</td>
+                            <td><span class="severity-badge severity-{{ w_sev }}">{{ level_names[w_sev] }}</span></td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            <aside class="zone-panel" id="zone-inspector">
+                <div class="zone-panel-head">
+                    <div><strong id="ins-code">—</strong><span id="ins-area">—</span></div>
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="showSelectedOnMap()">Show on map</button>
+                </div>
+                {% for key, title in (('ndvi', 'Plant greenness (NDVI)'), ('ndwi', 'Leaf moisture (NDWI)')) %}
+                <div class="zone-reading">
+                    <div class="zone-reading-head"><span>{{ title }}</span><span class="severity-badge" id="ins-{{ key }}-sev">—</span></div>
+                    <p id="ins-{{ key }}-plain">—</p>
+                    <div class="telemetry-kv"><span>Mean / median</span><span id="ins-{{ key }}-mean">—</span></div>
+                    <div class="telemetry-kv"><span>Spread (std)</span><span id="ins-{{ key }}-std">—</span></div>
+                    <div class="telemetry-kv"><span>Lowest to highest</span><span id="ins-{{ key }}-range">—</span></div>
+                    <div class="telemetry-kv"><span>Z-score</span><span id="ins-{{ key }}-z">—</span></div>
+                    <div class="telemetry-kv"><span>Against field median</span><span id="ins-{{ key }}-rel">—</span></div>
+                </div>
                 {% endfor %}
-            </tbody>
-        </table>
+            </aside>
+        </div>
     </div>
-</div>
 
-<div class="methodology-note">
-    <strong style="color:var(--ink-secondary);">Classification Method · RULE_BASED_FALLBACK:</strong>
-    Stress anomalies are evaluated using historical baseline z-scores (when at least {{ config_min_samples if config_min_samples is defined else 3 }}
-    prior observations exist per zone) alongside within-field relative deviation against the parcel median.
-</div>
+    <div class="details-section">
+        <h3>How stress is worked out</h3>
+        <p class="details-hint">
+            Rule-based (RULE_BASED_FALLBACK). Each zone is compared with the field median, and with its own past
+            readings once it has at least {{ config_min_samples if config_min_samples is defined else 3 }} of them (z-score).
+            Results are indicative and do not replace a field visit, a soil test or advice from a local agronomist.
+        </p>
+    </div>
+</details>
 {% endblock %}
 
 {% block scripts %}
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script>
 const boundary = {{ boundary | tojson }};
 const zoneData = {{ zone_data_js | safe }};
 const farmName = {{ farm.name | tojson }};
 const obsId = {{ observation.id }};
+const spots = {{ farm_summary.priority_zones | tojson }}; // numbered on the map in this order
 
 const severityColors = {
-    'NO_STRESS': '#2A6F4E',
-    'LOW': '#D4A12A',
-    'MODERATE': '#D66924',
-    'HIGH': '#C43434',
+    'NO_STRESS': '#2F8F5B',
+    'LOW': '#E0AE2B',
+    'MODERATE': '#DB6B26',
+    'HIGH': '#C93636',
     'UNDETERMINED': '#8F968F'
 };
-const severityLabels = {
-    'NO_STRESS': '', 'LOW': 'L', 'MODERATE': 'M', 'HIGH': 'H', 'UNDETERMINED': '?'
-};
+const severityRank = { 'NO_STRESS': 0, 'UNDETERMINED': 1, 'LOW': 2, 'MODERATE': 3, 'HIGH': 4 };
+const levelNames = { 'NO_STRESS': 'Healthy', 'LOW': 'Low', 'MODERATE': 'Moderate', 'HIGH': 'High', 'UNDETERMINED': 'No clear view' };
+const actionNames = { 'NO_STRESS': 'Healthy', 'LOW': 'Keep an eye on it', 'MODERATE': 'Check soon', 'HIGH': 'Check first', 'UNDETERMINED': 'No clear view' };
 
 const satLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
     attribution: '&copy; Esri'
@@ -251,129 +301,113 @@ const map = L.map('results-map').setView([0, 0], 2);
 satLayer.addTo(map);
 
 const boundaryLayer = L.geoJSON(boundary, {
-    style: { color: '#F6F4EF', weight: 2.5, fillOpacity: 0, dashArray: '7 4' }
+    interactive: false,
+    style: { color: '#FFFFFF', weight: 2.5, fillOpacity: 0 }
 }).addTo(map);
 
-let activeMode = 'ndvi';
+let activeMode = 'overall';
 let currentOpacity = 0.62;
-const ndviLayer = L.layerGroup();
-const ndwiLayer = L.layerGroup();
+let selectedCode = null;
 const zonePolys = {};
 const zoneByCode = {};
+
+const $ = id => document.getElementById(id);
 
 function fmt(val, dec) {
     return (val !== null && val !== undefined) ? Number(val).toFixed(dec) : '—';
 }
 
-function updateInspector(zd) {
-    document.getElementById('inspector-empty').style.display = 'none';
-    document.getElementById('inspector-detail').style.display = 'block';
-
-    document.getElementById('ins-code').textContent = 'Zone ' + zd.zone.code;
-    document.getElementById('ins-area').textContent = fmt(zd.zone.area_ha, 3) + ' hectares';
-
-    const activeSev = activeMode === 'ndwi'
-        ? (zd.ndwi_stress ? zd.ndwi_stress.severity : 'UNDETERMINED')
-        : (zd.ndvi_stress ? zd.ndvi_stress.severity : 'UNDETERMINED');
-    const badge = document.getElementById('ins-active-badge');
-    badge.className = 'severity-badge severity-' + activeSev;
-    badge.textContent = activeSev;
-
-    document.getElementById('ins-ndvi-mean').textContent = zd.ndvi ? (fmt(zd.ndvi.mean, 4) + ' / ' + fmt(zd.ndvi.median, 4)) : '—';
-    document.getElementById('ins-ndvi-range').textContent = zd.ndvi ? (fmt(zd.ndvi.std, 4) + ' (' + fmt(zd.ndvi.min, 2) + '..' + fmt(zd.ndvi.max, 2) + ')') : '—';
-    document.getElementById('ins-ndvi-z').textContent = zd.ndvi_stress ? fmt(zd.ndvi_stress.z_score, 2) : '—';
-    document.getElementById('ins-ndvi-rel').textContent = zd.ndvi_stress && zd.ndvi_stress.relative_deviation !== null ? (zd.ndvi_stress.relative_deviation * 100).toFixed(1) + '%' : '—';
-    document.getElementById('ins-ndvi-sev').textContent = zd.ndvi_stress ? zd.ndvi_stress.severity : 'N/A';
-
-    document.getElementById('ins-ndwi-mean').textContent = zd.ndwi ? (fmt(zd.ndwi.mean, 4) + ' / ' + fmt(zd.ndwi.median, 4)) : '—';
-    document.getElementById('ins-ndwi-range').textContent = zd.ndwi ? (fmt(zd.ndwi.std, 4) + ' (' + fmt(zd.ndwi.min, 2) + '..' + fmt(zd.ndwi.max, 2) + ')') : '—';
-    document.getElementById('ins-ndwi-z').textContent = zd.ndwi_stress ? fmt(zd.ndwi_stress.z_score, 2) : '—';
-    document.getElementById('ins-ndwi-rel').textContent = zd.ndwi_stress && zd.ndwi_stress.relative_deviation !== null ? (zd.ndwi_stress.relative_deviation * 100).toFixed(1) + '%' : '—';
-    document.getElementById('ins-ndwi-sev').textContent = zd.ndwi_stress ? zd.ndwi_stress.severity : 'N/A';
+function severityOf(zd, mode) {
+    const ndvi = zd.ndvi_stress ? zd.ndvi_stress.severity : 'UNDETERMINED';
+    const ndwi = zd.ndwi_stress ? zd.ndwi_stress.severity : 'UNDETERMINED';
+    if (mode === 'ndvi') return ndvi;
+    if (mode === 'ndwi') return ndwi;
+    return severityRank[ndvi] >= severityRank[ndwi] ? ndvi : ndwi;
 }
 
-function makePopup(zd, indexType) {
-    const stat = indexType === 'NDVI' ? zd.ndvi : zd.ndwi;
-    const stress = indexType === 'NDVI' ? zd.ndvi_stress : zd.ndwi_stress;
-    let html = '<div style="font-weight:700;margin-bottom:4px;">Zone ' + zd.zone.code + ' <span style="font-family:var(--font-mono);font-weight:400;color:#666;">(' + fmt(zd.zone.area_ha, 2) + ' ha)</span></div>';
-    if (stat && stat.mean !== null) {
-        html += '<div style="font-family:var(--font-mono);font-size:11px;">' + indexType + ' Mean: ' + fmt(stat.mean, 4) + ' ± ' + fmt(stat.std, 4) + '</div>';
-    }
-    if (stress) {
-        html += '<div style="font-family:var(--font-mono);font-size:11px;">Z-score: ' + fmt(stress.z_score, 2) + ' · Severity: <strong>' + stress.severity + '</strong></div>';
-    }
-    return html;
+// Healthy zones stay faint so the weak ones stand out.
+function zoneStyle(zd) {
+    const sev = severityOf(zd, activeMode);
+    const hidden = activeMode === 'boundary';
+    return {
+        color: '#FFFFFF',
+        opacity: hidden ? 0 : 0.3,
+        weight: 0.75,
+        fillColor: severityColors[sev],
+        fillOpacity: hidden ? 0 : currentOpacity * (sev === 'NO_STRESS' ? 0.5 : 1.1)
+    };
+}
+
+function updateInspector(zd) {
+    selectedCode = zd.zone.code;
+    $('ins-code').textContent = 'Zone ' + zd.zone.code;
+    $('ins-area').textContent = fmt(zd.zone.area_ha, 2) + ' ha';
+    ['ndvi', 'ndwi'].forEach(key => {
+        const stat = zd[key], stress = zd[key + '_stress'];
+        const sev = severityOf(zd, key);
+        const put = (field, text) => { $('ins-' + key + '-' + field).textContent = text; };
+        $('ins-' + key + '-sev').className = 'severity-badge severity-' + sev;
+        put('sev', levelNames[sev]);
+        put('plain', zd[key + '_plain']);
+        put('mean', stat ? fmt(stat.mean, 4) + ' / ' + fmt(stat.median, 4) : '—');
+        put('std', stat ? fmt(stat.std, 4) : '—');
+        put('range', stat && stat.min !== null ? fmt(stat.min, 2) + ' to ' + fmt(stat.max, 2) : '—');
+        put('z', stress ? fmt(stress.z_score, 2) : '—');
+        put('rel', stress && stress.relative_deviation !== null ? (stress.relative_deviation * 100).toFixed(1) + '%' : '—');
+    });
+    document.querySelectorAll('.zone-row').forEach(r => r.classList.toggle('selected-row', r.dataset.code === selectedCode));
+}
+
+function makePopup(zd) {
+    const n = spots.findIndex(s => s.code === zd.zone.code);
+    const word = (key, weak) => {
+        const level = severityOf(zd, key);
+        return level === 'UNDETERMINED' ? 'No clear view' : level === 'NO_STRESS' ? 'Normal' : weak;
+    };
+    return '<div class="zone-popup"><strong>' + (n >= 0 ? 'Spot ' + (n + 1) + ' · ' : '') + actionNames[severityOf(zd, 'overall')] + '</strong>' +
+        '<div>Greenness: ' + word('ndvi', 'Lower than expected') + '</div>' +
+        '<div>Leaf moisture: ' + word('ndwi', 'Drier than expected') + '</div>' +
+        '<button type="button" onclick="openDetails(\'' + zd.zone.code + '\')">See the numbers</button></div>';
 }
 
 zoneData.forEach(zd => {
     zoneByCode[zd.zone.code] = zd;
-    const ndviSev = zd.ndvi_stress ? zd.ndvi_stress.severity : 'UNDETERMINED';
-    const ndwiSev = zd.ndwi_stress ? zd.ndwi_stress.severity : 'UNDETERMINED';
+    const poly = L.geoJSON(zd.geometry, { style: zoneStyle(zd) }).bindPopup(() => makePopup(zd)).addTo(map);
+    poly.on('mouseover', () => poly.setStyle({ weight: 2.5, opacity: 1 }));
+    poly.on('mouseout', () => poly.setStyle(zoneStyle(zd)));
+    poly.on('click', () => updateInspector(zd));
+    zonePolys[zd.zone.code] = poly;
+});
+boundaryLayer.bringToFront();
 
-    const ndviPoly = L.geoJSON(zd.geometry, {
-        style: { color: 'rgba(22,27,23,0.55)', weight: 1, fillColor: severityColors[ndviSev], fillOpacity: currentOpacity }
-    }).bindPopup(makePopup(zd, 'NDVI'));
-
-    ndviPoly.on('mouseover', () => { ndviPoly.setStyle({ weight: 2.5, color: '#FFFFFF' }); updateInspector(zd); });
-    ndviPoly.on('mouseout', () => { ndviPoly.setStyle({ weight: 1, color: 'rgba(22,27,23,0.55)' }); });
-    ndviPoly.on('click', () => updateInspector(zd));
-    ndviLayer.addLayer(ndviPoly);
-
-    if (severityLabels[ndviSev]) {
-        ndviLayer.addLayer(L.marker(ndviPoly.getBounds().getCenter(), {
-            interactive: false,
-            icon: L.divIcon({
-                className: '',
-                html: '<div style="background:rgba(18,23,19,0.78);color:#F6F4EF;font-family:var(--font-mono);font-size:10px;font-weight:600;padding:1px 4px;border-radius:3px;white-space:nowrap;">' + zd.zone.code + ' ' + severityLabels[ndviSev] + '</div>',
-                iconSize: null
-            })
-        }));
-    }
-
-    const ndwiPoly = L.geoJSON(zd.geometry, {
-        style: { color: 'rgba(22,27,23,0.55)', weight: 1, fillColor: severityColors[ndwiSev], fillOpacity: currentOpacity }
-    }).bindPopup(makePopup(zd, 'NDWI'));
-
-    ndwiPoly.on('mouseover', () => { ndwiPoly.setStyle({ weight: 2.5, color: '#FFFFFF' }); updateInspector(zd); });
-    ndwiPoly.on('mouseout', () => { ndwiPoly.setStyle({ weight: 1, color: 'rgba(22,27,23,0.55)' }); });
-    ndwiPoly.on('click', () => updateInspector(zd));
-    ndwiLayer.addLayer(ndwiPoly);
-
-    if (severityLabels[ndwiSev]) {
-        ndwiLayer.addLayer(L.marker(ndwiPoly.getBounds().getCenter(), {
-            interactive: false,
-            icon: L.divIcon({
-                className: '',
-                html: '<div style="background:rgba(18,23,19,0.78);color:#F6F4EF;font-family:var(--font-mono);font-size:10px;font-weight:600;padding:1px 4px;border-radius:3px;white-space:nowrap;">' + zd.zone.code + ' ' + severityLabels[ndwiSev] + '</div>',
-                iconSize: null
-            })
-        }));
-    }
-
-    zonePolys[zd.zone.code] = { ndvi: ndviPoly, ndwi: ndwiPoly };
+spots.forEach((spot, i) => {
+    L.marker(zonePolys[spot.code].getBounds().getCenter(), {
+        title: 'Spot ' + (i + 1),
+        icon: L.divIcon({ className: 'spot-pin swatch-' + spot.severity, html: String(i + 1), iconSize: [26, 26] })
+    }).on('click', () => focusZone(spot.code)).addTo(map);
 });
 
-ndviLayer.addTo(map);
-map.fitBounds(boundaryLayer.getBounds(), { padding: [36, 36] });
+map.fitBounds(boundaryLayer.getBounds(), { padding: [20, 20] });
 
 if (zoneData.length > 0) {
-    updateInspector(zoneData[0]);
+    updateInspector(spots.length ? zoneByCode[spots[0].code] : zoneData[0]);
 }
 
-map.on('mousemove', e => {
-    document.getElementById('res-coords').textContent =
-        e.latlng.lat.toFixed(5) + '° N, ' + e.latlng.lng.toFixed(5) + '° E';
-});
+function restyleZones() {
+    zoneData.forEach(zd => zonePolys[zd.zone.code].setStyle(zoneStyle(zd)));
+}
+
+function toggleMapOptions() {
+    const panel = $('map-options');
+    panel.hidden = !panel.hidden;
+    $('map-options-btn').setAttribute('aria-expanded', String(!panel.hidden));
+}
 
 function showLayer(type) {
     activeMode = type;
-    map.removeLayer(ndviLayer);
-    map.removeLayer(ndwiLayer);
-    if (type === 'ndvi') ndviLayer.addTo(map);
-    if (type === 'ndwi') ndwiLayer.addTo(map);
-    document.getElementById('btn-ndvi').classList.toggle('active', type === 'ndvi');
-    document.getElementById('btn-ndwi').classList.toggle('active', type === 'ndwi');
-    document.getElementById('btn-boundary').classList.toggle('active', type === 'boundary');
+    restyleZones();
+    ['overall', 'ndvi', 'ndwi', 'boundary'].forEach(m => $('btn-' + m).classList.toggle('active', m === type));
+    syncRes3DLayer();
 }
 
 function setResBase(mode) {
@@ -390,24 +424,165 @@ function setResBase(mode) {
 
 function updateOpacity(val) {
     currentOpacity = Number(val) / 100;
-    Object.values(zonePolys).forEach(pair => {
-        pair.ndvi.setStyle({ fillOpacity: currentOpacity });
-        pair.ndwi.setStyle({ fillOpacity: currentOpacity });
+    restyleZones();
+    if (resMap3d && resMap3d.getLayer('zones-3d-extrusion')) {
+        resMap3d.setPaintProperty('zones-3d-extrusion', 'fill-extrusion-opacity', Math.min(0.95, currentOpacity + 0.15));
+    }
+}
+
+// 3D Extruded Stress Zone View (MapLibre GL JS)
+let resMap3d = null;
+const severityHeights = {
+    'NO_STRESS': 10,
+    'LOW': 28,
+    'MODERATE': 52,
+    'HIGH': 85,
+    'UNDETERMINED': 14
+};
+
+function buildZonesGeoJSON() {
+    return {
+        type: 'FeatureCollection',
+        features: zoneData.map(zd => {
+            const sev = severityOf(zd, activeMode);
+            return {
+                type: 'Feature',
+                geometry: zd.geometry,
+                properties: {
+                    code: zd.zone.code,
+                    severity: sev,
+                    color: severityColors[sev] || '#8F968F',
+                    height: activeMode === 'boundary' ? 4 : (severityHeights[sev] || 14)
+                }
+            };
+        })
+    };
+}
+
+function initRes3D() {
+    if (resMap3d) {
+        syncRes3DLayer();
+        resMap3d.resize();
+        return;
+    }
+    const c = map.getCenter();
+    resMap3d = new maplibregl.Map({
+        container: 'results-map-3d',
+        center: [c.lng, c.lat],
+        zoom: Math.max(map.getZoom() - 0.3, 12),
+        pitch: 55,
+        bearing: -20,
+        antialias: true,
+        style: {
+            version: 8,
+            sources: {
+                esriSat: {
+                    type: 'raster',
+                    tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],
+                    tileSize: 256,
+                    attribution: '&copy; Esri'
+                }
+            },
+            layers: [{ id: 'sat-layer', type: 'raster', source: 'esriSat' }]
+        }
+    });
+    resMap3d.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-right');
+    resMap3d.on('load', () => {
+        resMap3d.addSource('farm-boundary', {
+            type: 'geojson',
+            data: { type: 'Feature', geometry: boundary, properties: {} }
+        });
+        resMap3d.addLayer({
+            id: 'farm-boundary-line',
+            type: 'line',
+            source: 'farm-boundary',
+            paint: { 'line-color': '#FFFFFF', 'line-width': 3 }
+        });
+        resMap3d.addSource('zones-3d', {
+            type: 'geojson',
+            data: buildZonesGeoJSON()
+        });
+        resMap3d.addLayer({
+            id: 'zones-3d-extrusion',
+            type: 'fill-extrusion',
+            source: 'zones-3d',
+            paint: {
+                'fill-extrusion-color': ['get', 'color'],
+                'fill-extrusion-height': ['get', 'height'],
+                'fill-extrusion-base': 0,
+                'fill-extrusion-opacity': Math.min(0.95, currentOpacity + 0.15)
+            }
+        });
+        resMap3d.on('click', 'zones-3d-extrusion', e => {
+            if (!e.features || !e.features.length) return;
+            const code = e.features[0].properties.code;
+            const zd = zoneByCode[code];
+            if (zd) updateInspector(zd);
+        });
+        resMap3d.on('mouseenter', 'zones-3d-extrusion', () => { resMap3d.getCanvas().style.cursor = 'pointer'; });
+        resMap3d.on('mouseleave', 'zones-3d-extrusion', () => { resMap3d.getCanvas().style.cursor = ''; });
+        resetRes3D();
     });
 }
 
-function focusZone(code, rowEl) {
-    document.querySelectorAll('.zone-row').forEach(r => r.classList.remove('selected-row'));
-    if (rowEl) rowEl.classList.add('selected-row');
-    const pair = zonePolys[code];
-    const zd = zoneByCode[code];
-    if (zd) updateInspector(zd);
-    if (pair) {
-        const activePoly = activeMode === 'ndwi' ? pair.ndwi : pair.ndvi;
-        map.fitBounds(activePoly.getBounds(), { padding: [70, 70], maxZoom: 17 });
-        if (activeMode !== 'boundary') activePoly.openPopup();
+function syncRes3DLayer() {
+    if (!resMap3d || !resMap3d.getSource('zones-3d')) return;
+    resMap3d.getSource('zones-3d').setData(buildZonesGeoJSON());
+}
+
+function setResViewMode(mode) {
+    document.getElementById('res-view-2d').classList.toggle('active', mode === '2d');
+    document.getElementById('res-view-3d').classList.toggle('active', mode === '3d');
+    document.getElementById('results-map-2d-wrap').style.display = mode === '2d' ? 'block' : 'none';
+    document.getElementById('results-map-3d-wrap').classList.toggle('active', mode === '3d');
+    document.getElementById('res-base-group').style.display = mode === '2d' ? 'inline-flex' : 'none';
+    if (mode === '3d') {
+        initRes3D();
+    } else {
+        setTimeout(() => map.invalidateSize(), 60);
     }
 }
+
+function resetRes3D() {
+    if (!resMap3d) return;
+    const coords = (boundary && boundary.coordinates && boundary.coordinates[0]) ? boundary.coordinates[0] : [];
+    if (coords.length > 0) {
+        const b = coords.reduce((acc, pt) => acc.extend(pt), new maplibregl.LngLatBounds(coords[0], coords[0]));
+        resMap3d.fitBounds(b, { padding: 70, pitch: 55, bearing: -20, duration: 700 });
+    } else {
+        resMap3d.easeTo({ pitch: 55, bearing: -20, duration: 500 });
+    }
+}
+
+function toggleRes3DPitch() {
+    if (!resMap3d) return;
+    resMap3d.easeTo({ pitch: resMap3d.getPitch() > 20 ? 0 : 60, duration: 450 });
+}
+
+function focusZone(code, scroll) {
+    updateInspector(zoneByCode[code]);
+    if ($('results-map-3d-wrap').classList.contains('active')) {
+        setResViewMode('2d');
+        map.invalidateSize();
+    }
+    if (scroll) $('map-card').scrollIntoView({ block: 'nearest' });
+    map.fitBounds(zonePolys[code].getBounds(), { maxZoom: 16 });
+    zonePolys[code].openPopup();
+}
+
+function showSelectedOnMap() {
+    if (selectedCode) focusZone(selectedCode, true);
+}
+
+function openDetails(code) {
+    updateInspector(zoneByCode[code]);
+    $('full-details').open = true;
+    $('zone-inspector').scrollIntoView({ block: 'center' });
+}
+
+document.querySelectorAll('.zone-row').forEach(row => {
+    row.addEventListener('click', () => updateInspector(zoneByCode[row.dataset.code]));
+});
 
 let activeFilter = 'all';
 function applyZoneFilters() {

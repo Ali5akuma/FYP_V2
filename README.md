@@ -20,6 +20,8 @@ When analysis is triggered, the system queries the **Microsoft Planetary Compute
 | B11 | SWIR | 20m (resampled to 10m) | NDWI computation |
 | SCL | Scene Classification | 20m (resampled to 10m) | Cloud/shadow masking |
 
+**Is it a field?** Before the analysis, the boundary is compared with two 10 m land-cover maps (ESA WorldCover and Impact Observatory/Esri, both CC BY 4.0). If both show little cropland, for example a lawn, buildings or water, the analysis is put on hold until the farmer redraws the boundary or confirms it really is a field. The maps show land type, not which crop is growing, and can miss new fields and orchards. Set `LAND_CHECK_ENABLED=false` to turn this off.
+
 ### 3. Geospatial Processing
 - **Cloud masking** using the SCL band (excludes clouds, shadows, water, snow, defective pixels)
 - **NDVI** = (B08 - B04) / (B08 + B04) — measures vegetation vigor
@@ -36,11 +38,20 @@ A rule-based classification system evaluates each zone:
 
 ### 5. Visualization
 Results are displayed on an interactive Leaflet map with:
-- Zones colored by stress severity (green → yellow → orange → red)
-- Satellite imagery basemap
-- Toggle between NDVI and NDWI stress views
-- Click any zone for a popup with detailed statistics
-- Full statistics table with all zones
+- A plain-language result for the farmer: overall crop health, what to do next, and numbered spots to check with their position in the field
+- Zones colored by the worse of the NDVI and NDWI stress levels (green → yellow → orange → red) on satellite imagery
+- **Map options** (closed by default): NDVI or NDWI only, street map, 3D view, color strength
+- **Full details** (closed by default): averages, possible reasons, scene information, per-zone statistics and CSV export
+
+### 6. Field Weather
+Each farm page shows where the field is (province, city or district, nearest known place and coordinates, all worked out from the drawn boundary) and the weather there: conditions now, the past 7 days and a 7-day forecast, with a temperature and rainfall chart and a short rule-based farming note.
+- Data comes from [Open-Meteo](https://open-meteo.com/) (no API key). Its free service is for **non-commercial use only**, and its CC BY 4.0 licence requires the credit link shown on the panel.
+- Past days are weather-model estimates, not station readings.
+- The server sends only the field's approximate location (rounded to about 100 m), and caches replies for 30 minutes.
+- Place names come from [OpenStreetMap](https://www.openstreetmap.org/copyright) through its public Nominatim service (one request per second at most, credit link required). Each field is looked up once and saved in the database. Set `GEOCODER_USER_AGENT` to identify your deployment.
+
+### 7. Place Search
+The Add Field page finds villages, towns, cities and districts in Pakistan by name, in English or Urdu, and copes with small spelling mistakes. It uses [Photon](https://photon.komoot.io/), a free search service built on OpenStreetMap, through the app's own server. Villages missing from OpenStreetMap can be reached by pasting a position such as `32.3355, 72.8392`. The public Photon service is for fair, light use; set `PLACE_SEARCH_URL` to your own copy for heavy traffic.
 
 ---
 
@@ -52,6 +63,8 @@ Results are displayed on an interactive Leaflet map with:
 | Database | SQLAlchemy ORM + SQLite |
 | Auth | JWT (cookie-based) with bcrypt password hashing |
 | Satellite Data | Microsoft Planetary Computer STAC API (Sentinel-2 L2A) |
+| Weather Data | Open-Meteo Forecast API |
+| Place Names | OpenStreetMap Nominatim |
 | Geospatial | rasterio, numpy, shapely, geopandas, pyproj |
 | Frontend | Jinja2 server-rendered templates + Leaflet.js + Leaflet Draw |
 | Styling | Custom CSS with CSS variables |
@@ -71,12 +84,15 @@ fyp/
 │   ├── auth.py               # JWT creation, password hashing, auth dependencies
 │   ├── routers/
 │   │   ├── auth.py           # Register, login, logout routes
-│   │   ├── farms.py          # Add farm, farm detail, boundary validation
+│   │   ├── farms.py          # Add farm, farm detail, field weather, boundary validation
 │   │   └── analysis.py       # Run analysis pipeline, view results
 │   ├── services/
 │   │   ├── satellite.py      # STAC search, windowed band download
 │   │   ├── geospatial.py     # NDVI/NDWI, zone generation, zone stats
-│   │   └── stress.py         # Rule-based stress detection
+│   │   ├── stress.py         # Rule-based stress detection
+│   │   ├── land_check.py     # Is the boundary farmland?
+│   │   ├── weather.py        # Open-Meteo weather, farming notes
+│   │   └── place.py          # Province, district and nearest place from the boundary
 │   ├── templates/            # Jinja2 HTML templates
 │   │   ├── base.html
 │   │   ├── login.html
@@ -86,7 +102,9 @@ fyp/
 │   │   ├── farm_detail.html
 │   │   └── analysis_results.html
 │   └── static/
-│       └── style.css
+│       ├── style.css
+│       ├── weather.css       # Field weather panel
+│       └── weather.js
 ├── data/                     # Created at runtime (gitignored)
 │   ├── croppulse.db          # SQLite database
 │   └── rasters/              # Downloaded satellite GeoTIFFs
@@ -148,12 +166,12 @@ The server starts at **http://localhost:8000** with hot-reload enabled.
 3. **Add a Farm:**
    - Enter a farm name, select a crop type, and set a planting date
    - Either **draw a polygon** on the map using the draw tool, or **upload** the included `demo_boundary.geojson` file (a ~200ha area near Multan, Punjab, Pakistan — good Sentinel-2 coverage)
-4. **Run Analysis** — click the "Run Analysis" button on the farm detail page
+4. **Run Analysis** — click the "Check crop health" button on the farm detail page
    - The system searches for recent cloud-free Sentinel-2 imagery
    - Downloads the relevant bands (takes ~12 seconds)
    - Computes NDVI/NDWI indices and generates zones
    - Runs stress detection
-5. **View Results** — an interactive map shows zones colored by stress severity, with a full statistics table below
+5. **View Results** — the page shows the overall crop health, a map with numbered spots to check, and what to do; open **Full details** for the statistics table
 
 ---
 

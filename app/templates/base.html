@@ -6,7 +6,7 @@
     <title>{% block title %}Crop Pulse{% endblock %}</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <link rel="stylesheet" href="/static/style.css">
     {% block head %}{% endblock %}
@@ -28,11 +28,10 @@
                 </span>
                 <span class="brand-text">
                     <span class="brand-name">Crop Pulse</span>
-                    <span class="brand-sub">Agronomy Telemetry</span>
+                    <span class="brand-sub">Crop health from satellite</span>
                 </span>
             </a>
 
-            <div class="rail-section-label">Workspace</div>
             <nav class="rail-nav">
                 <a href="/" class="rail-link {% if request.url.path == '/' %}active{% endif %}">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -41,39 +40,22 @@
                         <rect x="14" y="12" width="7" height="9" rx="1"></rect>
                         <rect x="3" y="16" width="7" height="5" rx="1"></rect>
                     </svg>
-                    Field Portfolio
+                    My Fields
                 </a>
                 <a href="/farms/add" class="rail-link {% if request.url.path.startswith('/farms/add') %}active{% endif %}">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
-                        <polyline points="2 17 12 22 22 17"></polyline>
-                        <polyline points="2 12 12 17 22 12"></polyline>
+                        <circle cx="12" cy="12" r="9"></circle>
+                        <path d="M12 8v8M8 12h8"></path>
                     </svg>
-                    Register Parcel
+                    Add Field
                 </a>
             </nav>
-
-            <div class="rail-spec-box">
-                <div class="rail-spec-row">
-                    <span><span class="live-dot"></span>Sensor</span>
-                    <strong>Sentinel-2 L2A</strong>
-                </div>
-                <div class="rail-spec-row">
-                    <span>Resolution</span>
-                    <strong>10m GSD</strong>
-                </div>
-                <div class="rail-spec-row">
-                    <span>Indices</span>
-                    <strong>NDVI · NDWI</strong>
-                </div>
-            </div>
 
             <div class="rail-footer">
                 <div class="operator-pill">
                     <div class="operator-avatar">{{ user.username[:2] }}</div>
                     <div class="operator-info">
                         <span class="operator-name">{{ user.username }}</span>
-                        <span class="operator-role">Operator</span>
                     </div>
                 </div>
                 <a href="/api/auth/logout" class="signout-btn" title="Sign out" aria-label="Sign out">

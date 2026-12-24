@@ -33,6 +33,25 @@ class Farm(Base):
     observations = relationship("Observation", back_populates="farm", cascade="all, delete-orphan")
 
 
+class LandCheck(Base):
+    """Whether land-cover maps show a farm's boundary as farmland."""
+    __tablename__ = "land_checks"
+    farm_id = Column(Integer, ForeignKey("farms.id"), primary_key=True)
+    verdict = Column(String(20), nullable=False)
+    crop_share = Column(Float, nullable=False)
+    detail_json = Column(Text, nullable=False)
+    confirmed = Column(Boolean, nullable=False, default=False)  # farmer said it is a field
+    created_at = Column(DateTime, default=datetime.datetime.utcnow)
+
+
+class PlaceLookup(Base):
+    """Saved place names, so each field position is looked up only once."""
+    __tablename__ = "place_lookups"
+    position = Column(String(30), primary_key=True)
+    place_json = Column(Text, nullable=False)
+    created_at = Column(DateTime, default=datetime.datetime.utcnow)
+
+
 class Zone(Base):
     __tablename__ = "zones"
     id = Column(Integer, primary_key=True, index=True)

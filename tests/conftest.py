@@ -7,7 +7,7 @@ sandbox = TemporaryDirectory()
 root = Path(sandbox.name)
 os.environ.update(DATABASE_URL="sqlite:///" + (root / "test.db").as_posix(),
                   RASTER_DIR=str(root / "rasters"), SECRET_KEY=secrets.token_hex(32),
-                  COOKIE_SECURE="false")
+                  COOKIE_SECURE="false", LAND_CHECK_ENABLED="false")
 
 
 def pytest_sessionfinish(session, exitstatus):

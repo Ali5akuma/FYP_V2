@@ -6,7 +6,7 @@ _analysis_slot = Lock()
 from datetime import datetime
 
 import numpy as np
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models import User, Farm, Zone, Acquisition, Observation, ZoneStat, StressResult
 from app.auth import get_current_user
-from app.services import satellite, geospatial, stress
+from app.services import satellite, geospatial, stress, land_check
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/analysis", tags=["analysis"])
@@ -22,19 +22,30 @@ templates = Jinja2Templates(directory="app/templates")
 
 
 @router.post("/{farm_id}/run")
-def run_analysis(farm_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+def run_analysis(
+    farm_id: int, confirm_field: bool = Form(False),
+    user: User = Depends(get_current_user), db: Session = Depends(get_db),
+):
     if not _analysis_slot.acquire(blocking=False):
         raise HTTPException(429, "An analysis is already running. Please retry shortly.")
     try:
-        return _process_farm(farm_id, user, db)
+        return _process_farm(farm_id, user, db, confirm_field)
     finally:
         _analysis_slot.release()
 
 
-def _process_farm(farm_id, user, db):
+def _process_farm(farm_id, user, db, confirm_field=False):
     farm = db.query(Farm).filter(Farm.id == farm_id, Farm.user_id == user.id).first()
     if not farm:
         raise HTTPException(404, "Farm not found")
+
+    # Crop indices mean nothing on a lawn or a rooftop, so stop unless the farmer insists.
+    land = land_check.get_check(db, farm)
+    if land and land.verdict == "not_farmland" and not land.confirmed:
+        if not confirm_field:
+            return RedirectResponse(f"/farms/{farm.id}?land=stopped", status_code=303)
+        land.confirmed = True
+        db.commit()
 
     boundary = json.loads(farm.boundary_geojson)
 
@@ -213,7 +224,17 @@ def view_results(
             "ndwi": _stat_dict(ndwi_stat),
             "ndvi_stress": _stress_dict(ndvi_stress),
             "ndwi_stress": _stress_dict(ndwi_stress),
+            "ndvi_plain": stress.describe_ndvi_value(ndvi_stat.mean if ndvi_stat else None),
+            "ndwi_plain": stress.describe_ndwi_value(ndwi_stat.mean if ndwi_stat else None),
         })
+
+    land = land_check.saved_check(db, farm)
+    farm_summary = stress.generate_farm_summary(
+        crop_type=farm.crop_type,
+        zone_data=zone_data,
+        valid_pixel_ratio=obs.valid_pixel_ratio,
+        cloud_cover=acq.cloud_cover if acq else None,
+    )
 
     return templates.TemplateResponse("analysis_results.html", {
         "request": request,
@@ -224,4 +245,6 @@ def view_results(
         "zone_data": zone_data,
         "zone_data_js": json.dumps(zone_data_js),
         "boundary": json.loads(farm.boundary_geojson),
+        "farm_summary": farm_summary,
+        "land": land_check.describe(land) if land else None,
     })

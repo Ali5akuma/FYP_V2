@@ -3,7 +3,6 @@
 {% block auth_content %}
 <div class="auth-split">
     <section class="auth-visual">
-        <div class="auth-visual-grid"></div>
         <div style="position:relative; z-index:2; display:flex; align-items:center; gap:0.65rem;">
             <span class="brand-mark" style="background:rgba(246,244,239,0.12); border:1px solid rgba(246,244,239,0.2);">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
@@ -17,37 +16,20 @@
         </div>
 
         <div class="auth-visual-content">
-            <div class="auth-kicker">
-                <span class="live-dot" style="background:#6EE7B7;"></span>
-                Earth Observation · Agronomic Intelligence
-            </div>
-            <h1 class="auth-headline">Sub-parcel crop stress detection from orbit.</h1>
+            <h1 class="auth-headline">See which parts of your field need attention.</h1>
             <p class="auth-desc">
-                Monitor vegetation vigor and canopy moisture across every hectare using cloud-masked
-                Sentinel-2 L2A multispectral passes and within-field anomaly scoring.
+                Crop Pulse checks satellite pictures of your field, finds weak or dry spots early,
+                and shows you where to walk first.
             </p>
         </div>
 
-        <div class="auth-telemetry-grid">
-            <div class="auth-telemetry-cell">
-                <div class="auth-telemetry-label">Constellation</div>
-                <div class="auth-telemetry-val">Sentinel-2 L2A</div>
-            </div>
-            <div class="auth-telemetry-cell">
-                <div class="auth-telemetry-label">Spatial Grid</div>
-                <div class="auth-telemetry-val">100m Zones</div>
-            </div>
-            <div class="auth-telemetry-cell">
-                <div class="auth-telemetry-label">Spectral Bands</div>
-                <div class="auth-telemetry-val">NDVI · NDWI</div>
-            </div>
-        </div>
+        <div></div>
     </section>
 
     <section class="auth-form-pane">
         <div class="auth-card">
             <h2 class="auth-card-title">Sign in</h2>
-            <p class="auth-card-sub">Access your registered parcels and satellite stress reports.</p>
+            <p class="auth-card-sub">Welcome back. Your fields are waiting.</p>
 
             {% if error %}
             <div class="alert alert-error">{{ error }}</div>

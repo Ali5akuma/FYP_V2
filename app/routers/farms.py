@@ -1,7 +1,7 @@
 import json
 import math
 from shapely.errors import GEOSException
-from fastapi import APIRouter, Depends, HTTPException, Request, Form, UploadFile, File
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Form, UploadFile, File
 from fastapi.responses import RedirectResponse, HTMLResponse
 from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
@@ -12,6 +12,7 @@ from app.database import get_db
 from app.models import User, Farm
 from app.auth import get_current_user
 from app.config import settings
+from app.services import land_check, place, weather
 
 router = APIRouter(prefix="/farms", tags=["farms"])
 templates = Jinja2Templates(directory="app/templates")
@@ -121,9 +122,56 @@ async def add_farm(
     return RedirectResponse(f"/farms/{farm.id}", status_code=302)
 
 
+@router.get("/places")
+def find_places(q: str = Query(min_length=2, max_length=80), lat: float = Query(None, ge=-90, le=90),
+                lon: float = Query(None, ge=-180, le=180), user: User = Depends(get_current_user)):
+    try:
+        return place.search_places(q, lat, lon)
+    except place.PlaceUnavailable:
+        raise HTTPException(502, "Place search is unavailable right now.") from None
+
+
 @router.get("/{farm_id}", response_class=HTMLResponse)
-def farm_detail(request: Request, farm_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+def farm_detail(request: Request, farm_id: int, land: str = "", user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     farm = db.query(Farm).filter(Farm.id == farm_id, Farm.user_id == user.id).first()
     if not farm:
         raise HTTPException(status_code=404, detail="Farm not found")
-    return templates.TemplateResponse("farm_detail.html", {"request": request, "user": user, "farm": farm})
+    checked = land_check.saved_check(db, farm)
+    centre = shape(json.loads(farm.boundary_geojson)).representative_point()
+    return templates.TemplateResponse(
+        "farm_detail.html",
+        {"request": request, "user": user, "farm": farm, "field_lat": centre.y, "field_lon": centre.x,
+         "land": land_check.describe(checked) if checked else None, "stopped": land == "stopped",
+         "land_check_on": settings.LAND_CHECK_ENABLED},
+    )
+
+
+@router.get("/{farm_id}/weather")
+def farm_weather(farm_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    farm = db.query(Farm).filter(Farm.id == farm_id, Farm.user_id == user.id).first()
+    if not farm:
+        raise HTTPException(status_code=404, detail="Farm not found")
+    try:
+        return weather.get_field_weather(json.loads(farm.boundary_geojson))
+    except weather.WeatherUnavailable:
+        raise HTTPException(502, "Weather is unavailable right now. Please try again in a few minutes.") from None
+
+
+@router.get("/{farm_id}/land-check", response_class=HTMLResponse)
+def farm_land_check(request: Request, farm_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    farm = db.query(Farm).filter(Farm.id == farm_id, Farm.user_id == user.id).first()
+    if not farm:
+        raise HTTPException(status_code=404, detail="Farm not found")
+    land = land_check.describe(land_check.get_check(db, farm))
+    return templates.TemplateResponse("_land_check.html", {"request": request, "farm": farm, "land": land})
+
+
+@router.get("/{farm_id}/place")
+def farm_place(farm_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    farm = db.query(Farm).filter(Farm.id == farm_id, Farm.user_id == user.id).first()
+    if not farm:
+        raise HTTPException(status_code=404, detail="Farm not found")
+    try:
+        return place.get_field_place(db, json.loads(farm.boundary_geojson))
+    except place.PlaceUnavailable:
+        raise HTTPException(502, "Place names are unavailable right now.") from None
