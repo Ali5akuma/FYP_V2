@@ -1,0 +1,12 @@
+---
+# DNS name that resolves to the server (used for nginx + Let's Encrypt).
+public_host: "{{ lookup('env', 'PUBLIC_HOST') }}"
+letsencrypt_email: "{{ lookup('env', 'LETSENCRYPT_EMAIL') | default('', true) }}"
+
+app_dir: "/home/{{ ansible_user }}/croppulse"
+swap_size: 2G
+
+# Passed on the command line by deploy.yml:
+#   -e release=<sha>-<run> -e image_archive=/path/croppulse.tar.gz
+release: ""
+image_archive: ""

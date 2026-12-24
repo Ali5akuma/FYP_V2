@@ -1,0 +1,84 @@
+---
+# Ship and activate a release (image already built and smoke-tested in CI).
+# Run:  ansible-playbook deploy.yml -e release=<sha>-<run> -e image_archive=/abs/path/croppulse.tar.gz
+- name: Deploy Crop Pulse release
+  hosts: croppulse
+  pre_tasks:
+    - name: Validate inputs
+      ansible.builtin.assert:
+        that:
+          - release is match('^[a-f0-9]{7,64}(-[0-9]+)?$')
+          - image_archive | length > 0
+          - public_host | length > 0
+
+  tasks:
+    - name: Copy image archive
+      ansible.builtin.copy:
+        src: "{{ image_archive }}"
+        dest: "/tmp/croppulse-{{ release }}.tar.gz"
+        mode: "0600"
+
+    - name: Load image
+      ansible.builtin.shell: gunzip -c /tmp/croppulse-{{ release }}.tar.gz | docker load
+      changed_when: true
+
+    - name: Remove image archive
+      ansible.builtin.file:
+        path: "/tmp/croppulse-{{ release }}.tar.gz"
+        state: absent
+
+    - name: Sync compose file
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/{{ '..' }}/compose.prod.yaml"
+        dest: "{{ app_dir }}/compose.prod.yaml"
+        mode: "0644"
+
+    - name: Sync scripts
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/{{ '..' }}/scripts/"
+        dest: "{{ app_dir }}/scripts/"
+        mode: "0755"
+
+    - name: Generate SECRET_KEY once (never overwritten)
+      ansible.builtin.shell: |
+        umask 077
+        python3 -c "import secrets; print('SECRET_KEY=' + secrets.token_hex(48))" > .env
+      args:
+        chdir: "{{ app_dir }}"
+        creates: "{{ app_dir }}/.env"
+
+    - name: Lock down .env
+      ansible.builtin.file:
+        path: "{{ app_dir }}/.env"
+        mode: "0600"
+
+    - name: Activate release
+      block:
+        - name: Run deploy.sh (backs up data, health-gated, auto-reverts on failure)
+          ansible.builtin.command: bash scripts/deploy.sh {{ release }}
+          args:
+            chdir: "{{ app_dir }}"
+          changed_when: true
+
+        - name: Public readiness check
+          ansible.builtin.uri:
+            url: "https://{{ public_host }}/ready"
+            return_content: true
+          register: ready
+          retries: 3
+          delay: 5
+          until: ready.status == 200 and 'ready' in ready.content
+          delegate_to: localhost
+      rescue:
+        - name: Roll back to previous release
+          ansible.builtin.command: bash scripts/rollback.sh
+          args:
+            chdir: "{{ app_dir }}"
+          failed_when: false
+        - name: Fail the deploy
+          ansible.builtin.fail:
+            msg: "Release {{ release }} failed; rolled back"
+
+    - name: Prune old images and build cache
+      ansible.builtin.shell: docker image prune -f --filter "until=168h"; docker builder prune -f
+      changed_when: false

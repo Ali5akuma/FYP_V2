@@ -2,7 +2,7 @@
 # One-shot, idempotent Crop Pulse server setup + release for an Ubuntu EC2 host.
 # Run as the normal login user (ubuntu), NOT as root:
 #   curl -fsSL https://raw.githubusercontent.com/Ali5akuma/FYP_V2/main/scripts/server_bootstrap.sh -o /tmp/cp.sh
-#   HOST=51-20-124-148.sslip.io EMAIL=you@example.com bash /tmp/cp.sh
+#   HOST=203-0-113-10.sslip.io EMAIL=you@example.com bash /tmp/cp.sh
 # HOST must resolve to this server. EMAIL is optional (Let's Encrypt expiry notices).
 # Safe to re-run: keeps .env, the croppulse_data volume and existing certificates.
 set -euo pipefail

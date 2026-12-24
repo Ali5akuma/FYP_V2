@@ -1,0 +1,116 @@
+---
+# One-time (idempotent) server setup: swap, Docker, nginx, Let's Encrypt.
+# Run:  ansible-playbook provision.yml
+- name: Provision Crop Pulse server
+  hosts: croppulse
+  become: true
+  pre_tasks:
+    - name: Require public_host
+      ansible.builtin.assert:
+        that:
+          - public_host | length > 0
+          - public_host is match('^[A-Za-z0-9.-]+$')
+        fail_msg: "Set PUBLIC_HOST (DNS name pointing at this server)"
+
+  tasks:
+    - name: Create swap file
+      ansible.builtin.command: fallocate -l {{ swap_size }} /swapfile
+      args: { creates: /swapfile }
+      register: swapfile
+
+    - name: Swap file permissions
+      ansible.builtin.file: { path: /swapfile, mode: "0600" }
+
+    - name: Format and enable swap
+      ansible.builtin.shell: mkswap /swapfile && swapon /swapfile
+      when: swapfile is changed
+
+    - name: Persist swap in fstab
+      ansible.posix.mount:
+        path: none
+        src: /swapfile
+        fstype: swap
+        opts: sw
+        state: present
+
+    - name: Install packages
+      ansible.builtin.apt:
+        name: [docker.io, docker-compose-v2, nginx, certbot, curl, python3]
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Enable services
+      ansible.builtin.systemd:
+        name: "{{ item }}"
+        enabled: true
+        state: started
+      loop: [docker, nginx]
+
+    - name: Deploy user can use docker
+      ansible.builtin.user:
+        name: "{{ ansible_user }}"
+        groups: docker
+        append: true
+
+    - name: Reset SSH connection to pick up docker group
+      ansible.builtin.meta: reset_connection
+
+    - name: App directory
+      ansible.builtin.file:
+        path: "{{ app_dir }}"
+        state: directory
+        owner: "{{ ansible_user }}"
+        mode: "0755"
+
+    - name: ACME webroot
+      ansible.builtin.file:
+        path: /var/www/html/.well-known/acme-challenge
+        state: directory
+        mode: "0755"
+
+    - name: Check for existing certificate
+      ansible.builtin.stat:
+        path: "/etc/letsencrypt/live/{{ public_host }}/fullchain.pem"
+      register: cert
+
+    - name: Temporary HTTP-only nginx site for ACME challenge
+      ansible.builtin.copy:
+        dest: /etc/nginx/conf.d/croppulse.conf
+        mode: "0644"
+        content: |
+          server {
+              listen 80;
+              server_name {{ public_host }};
+              location /.well-known/acme-challenge/ { root /var/www/html; }
+              location / { return 503; }
+          }
+      when: not cert.stat.exists
+      register: acme_conf
+
+    - name: Reload nginx for ACME
+      ansible.builtin.systemd: { name: nginx, state: reloaded }
+      when: acme_conf is changed
+
+    - name: Obtain certificate
+      ansible.builtin.command: >-
+        certbot certonly --webroot -w /var/www/html -d {{ public_host }}
+        --non-interactive --agree-tos
+        {{ ('-m ' ~ letsencrypt_email) if letsencrypt_email | length > 0 else '--register-unsafely-without-email' }}
+        --deploy-hook "systemctl reload nginx"
+      when: not cert.stat.exists
+
+    - name: Production nginx site
+      ansible.builtin.copy:
+        dest: /etc/nginx/conf.d/croppulse.conf
+        mode: "0644"
+        content: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/' ~ '..' ~ '/nginx/nginx.conf') | replace('HOSTNAME', public_host) }}"
+        validate: nginx -t -c /etc/nginx/nginx.conf
+      notify: Reload nginx
+
+    - name: Certificate renewal dry run
+      ansible.builtin.command: certbot renew --dry-run --cert-name {{ public_host }}
+      changed_when: false
+
+  handlers:
+    - name: Reload nginx
+      ansible.builtin.systemd: { name: nginx, state: reloaded }
