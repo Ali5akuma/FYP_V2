@@ -4,7 +4,7 @@
 <div class="auth-split">
     <section class="auth-visual">
         <div style="position:relative; z-index:2; display:flex; align-items:center; gap:0.65rem;">
-            <img class="brand-mark" src="/static/logo.svg" alt="">
+            <img class="brand-mark" src="{{ asset('logo.svg') }}" alt="">
             <span style="font-weight:700; font-size:1rem; letter-spacing:-0.02em;">Crop Pulse</span>
         </div>
 
@@ -28,15 +28,15 @@
             <div class="alert alert-error">{{ error }}</div>
             {% endif %}
 
-            <form method="post" action="/api/auth/login" autocomplete="off">
+            <form method="post" action="/api/auth/login">
                 <div class="form-group">
                     <label class="form-label" for="username">Username</label>
-                    <input class="form-input" type="text" name="username" id="username" required autofocus placeholder="Enter your username">
+                    <input class="form-input" type="text" name="username" id="username" autocomplete="username" required autofocus placeholder="Enter your username">
                 </div>
                 <div class="form-group">
                     <label class="form-label" for="password">Password</label>
                     <div class="password-wrap">
-                        <input class="form-input" type="password" name="password" id="password" required placeholder="••••••••" style="padding-right:2.4rem;">
+                        <input class="form-input" type="password" name="password" id="password" autocomplete="current-password" required placeholder="••••••••" style="padding-right:2.4rem;">
                         <button type="button" class="password-toggle" onclick="togglePass('password')" aria-label="Show password">
                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                 <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
@@ -50,6 +50,7 @@
                 </button>
             </form>
 
+            <div class="auth-switch" style="border:0; padding-bottom:0;"><a href="/api/auth/forgot">Forgot your password?</a></div>
             <div class="auth-switch">
                 New to Crop Pulse? <a href="/api/auth/register">Create an account</a>
             </div>

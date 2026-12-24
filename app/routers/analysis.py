@@ -7,7 +7,8 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models import User, Farm, Zone, Acquisition, FieldImage, Observation, ZoneStat, StressResult
 from app.auth import get_current_user
-from app.services import alerts, land_check, pipeline, scheduler, stress
+from app.routers.insights import CAUSES, can_visit, local_today
+from app.services import alerts, history, land_check, pipeline, scheduler, stress
 from app.templating import templates
 
 router = APIRouter(prefix="/analysis", tags=["analysis"])
@@ -130,6 +131,10 @@ def view_results(
             "ndwi_plain": stress.describe_ndwi_value(ndwi_stat.mean if ndwi_stat else None),
         })
 
+    # Results from before automatic checks have no dated entry until they are analysed again.
+    stored = db.query(FieldImage).filter_by(farm_id=farm.id, status="DONE", observation_id=obs.id).first()
+    levels = history.zone_levels(db, obs.id)
+    visible = [zone.code for zone in zones if levels.get(zone.id, "UNDETERMINED") != "UNDETERMINED"]
     land = land_check.saved_check(db, farm)
     farm_summary = stress.generate_farm_summary(
         crop_type=farm.crop_type,
@@ -151,4 +156,7 @@ def view_results(
         "previous_crop": bool(acq and acq.acquisition_date
                               and pipeline.before_planting(farm, acq.acquisition_date.date())),
         "land": land_check.describe(land) if land else None,
+        "has_report": bool(stored),
+        "can_visit": bool(stored and visible and can_visit(farm, stored.image_date)), "visible": visible,
+        "causes": CAUSES, "today": local_today(),
     })

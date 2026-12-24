@@ -134,6 +134,16 @@ def compose(alert: Alert) -> EmailMessage:
     return message
 
 
+def compose_reset(user, link: str, minutes: int) -> EmailMessage:
+    message = EmailMessage()
+    message["Subject"] = "Choose a new Crop Pulse password"
+    message["From"] = settings.SMTP_FROM or settings.SMTP_USER
+    message["To"] = user.email.strip()
+    message.set_content(f"Hello {user.display_name},\n\nOpen this link within {minutes} minutes to choose a new password:\n\n{link}\n\n"
+                        f"Your username is {user.username}. If you did not ask for this, ignore this e-mail: nothing has changed.")
+    return message
+
+
 def deliver(message: EmailMessage) -> None:
     context = ssl.create_default_context()
     if settings.SMTP_PORT == 465:

@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}Field visits — Crop Pulse{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ asset('insights.css') }}">{% endblock %}
+{% macro day(d) %}{{ d.day }} {{ d.strftime('%b %Y') }}{% endmacro %}
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Field visits</h1>
+        <p class="page-subtitle">Tell Crop Pulse what you found in the field, and see how often it was right.</p>
+    </div>
+    {% if visits %}<div class="header-actions"><a href="/accuracy.csv" class="btn btn-secondary">Download as spreadsheet</a></div>{% endif %}
+</div>
+{% if saved %}<div class="alert alert-info" role="status">Thank you. Your visit was saved.</div>{% endif %}
+
+<section class="surface">
+    <div class="surface-header"><h2 class="surface-title">How often it was right</h2></div>
+    <div class="surface-body">
+        {% if result.total %}
+        <div class="score">
+            <span class="score-number">{{ (result.right / result.total * 100) | round | int }}%</span>
+            <div><strong>{{ result.right }} of {{ result.total }} visits agreed with the app.</strong>
+                <div class="surface-caption">With this many visits, the true figure is probably between {{ (result.range[0] * 100) | round | int }}% and {{ (result.range[1] * 100) | round | int }}%.{% if result.total < 30 %} Aim for at least 30 visits.{% endif %}</div></div>
+        </div>
+        <table class="match-table" style="margin:1.2rem 0;">
+            <thead><tr><th></th><th scope="col">You found it weak</th><th scope="col">You found it healthy</th></tr></thead>
+            <tbody>
+                <tr><th scope="row">App said weak</th><td class="match">{{ result.table[(true, true)] }}</td><td class="miss">{{ result.table[(true, false)] }}</td></tr>
+                <tr><th scope="row">App said healthy</th><td class="miss">{{ result.table[(false, true)] }}</td><td class="match">{{ result.table[(false, false)] }}</td></tr>
+            </tbody>
+        </table>
+        <ul class="summary-list">
+            {% if result.said_weak %}<li>When the app said a spot was weak, it was right {{ result.table[(true, true)] }} of {{ result.said_weak }} times (precision).</li>{% endif %}
+            {% if result.was_weak %}<li>Of the {{ result.was_weak }} weak spot{{ '' if result.was_weak == 1 else 's' }} you found, the app had marked {{ result.table[(true, true)] }} (recall).</li>{% endif %}
+        </ul>
+        {% else %}
+        <p>No visits to compare yet.</p>
+        {% endif %}
+        <p class="surface-caption" style="margin-top:0.8rem;">“Weak” means Check soon or Check first. “Keep an eye on it” counts as healthy. Only visits within {{ visit_days }} days of the picture count. Visit healthy-looking spots too, otherwise the figures only show one side.</p>
+    </div>
+</section>
+
+<section class="surface">
+    <div class="surface-header"><h2 class="surface-title">Report a visit</h2></div>
+    {% if ready %}
+    {% for farm, image in ready %}
+    <div class="surface-body" style="display:flex; align-items:center; justify-content:space-between; gap:1rem; flex-wrap:wrap; border-top:1px solid var(--border);">
+        <span><strong>{{ farm.name }}</strong><br><span class="surface-caption">Satellite picture from {{ day(image.image_date) }}</span></span>
+        <a class="btn btn-primary btn-sm" href="/analysis/{{ farm.id }}/results?obs_id={{ image.observation_id }}#visit">Report a visit</a>
+    </div>
+    {% endfor %}
+    {% else %}
+    <div class="surface-body"><p>No field has a clear picture from the last {{ visit_days }} days that was taken after planting. You can report a visit when the next one arrives.</p></div>
+    {% endif %}
+</section>
+
+{% if visits %}
+<section class="surface">
+    <div class="surface-header"><h2 class="surface-title">Your visits</h2></div>
+    <div class="table-wrap"><table class="data-table"><thead><tr><th>Visited</th><th>Field</th><th>App said</th><th>You found</th><th></th></tr></thead><tbody>
+        {% for v in visits %}
+        <tr><td>{{ day(v.visited_on) }}</td><td>{{ v.farm.name }}<div class="surface-caption">Zone {{ v.zone_code }}, picture from {{ day(v.image_date) }}</div></td>
+            <td>{{ 'Weak' if v.predicted in weak else 'Healthy' }}</td>
+            <td>{{ v.seen | capitalize }}{% if v.cause %}: {{ causes[v.cause] | lower }}{% endif %}{% if v.note %}<div class="surface-caption">{{ v.note }}</div>{% endif %}
+                {% if (v.visited_on - v.image_date).days > visit_days %}<div class="surface-caption">Too long after the picture to count</div>{% endif %}</td>
+            <td style="text-align:right;"><form method="post" action="/visits/{{ v.id }}/delete"><button class="btn btn-ghost btn-sm">Remove</button></form></td></tr>
+        {% endfor %}
+    </tbody></table></div>
+</section>
+{% endif %}
+{% endblock %}

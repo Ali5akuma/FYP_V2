@@ -3,7 +3,7 @@
 {% block head %}
 <link rel="stylesheet" href="https://unpkg.com/leaflet-draw@1.0.4/dist/leaflet.draw.css" />
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" />
-<link rel="stylesheet" href="/static/draw.css">
+<link rel="stylesheet" href="{{ asset('draw.css') }}">
 {% endblock %}
 {% block content %}
 <div class="page-header">
@@ -195,8 +195,8 @@
 {% block scripts %}
 <script src="https://unpkg.com/leaflet-draw@1.0.4/dist/leaflet.draw.js"></script>
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
-<script src="/static/combobox.js"></script>
-<script src="/static/draw.js"></script>
+<script src="{{ asset('combobox.js') }}"></script>
+<script src="{{ asset('draw.js') }}"></script>
 <script>
 const satTiles = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
     attribution: '&copy; Esri'

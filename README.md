@@ -77,6 +77,19 @@ Each user has a Settings page with an overview, and can change:
 
 These are kept in the `user_settings` table (`app/routers/settings.py`), which is created on start.
 
+### 10. Health Over Time, Comparing Dates and Reports
+- **Chart:** a field with two or more analysed pictures shows greenness (NDVI), leaf moisture (NDWI) and weak area by picture date. Averages are weighted by zone size. Pictures from before planting are shaded and not joined to the current crop.
+- **Compare two dates:** both maps, a map of the change and a table, with the largest drop first. Changes up to 0.05 count as "about the same".
+- **Report:** one page for a result, saved as PDF through the browser's print window. "Share on WhatsApp" opens WhatsApp with a short text; nothing is sent until the user presses send.
+
+### 11. Field Visits (Accuracy)
+Under a result from the last 10 days, the farmer can report what a spot really looked like. The Field Visits page then shows how often the app agreed, with a match table, precision, recall and the 95% Wilson interval, and exports the visits as CSV. "Weak" means moderate or high stress. The figures are only as good as the visits: include healthy-looking spots, and aim for at least 30.
+
+### 12. Sign-in Safety and Phone App
+- Five wrong passwords for an account from one address, or 30 from everywhere, block sign-in for up to 15 minutes. The counts are in memory, so a restart clears them.
+- **Forgot password** e-mails a link that works once, for 30 minutes. It needs the `SMTP_*` settings and `PUBLIC_URL`; without them the page says so.
+- On an HTTPS address the site can be installed on a phone from the browser menu ("Add to Home screen"). It still needs the internet: field data is never stored on the phone.
+
 ---
 
 ## Tech Stack
@@ -107,13 +120,17 @@ fyp/
 │   ├── models.py             # User, Farm, Zone, Acquisition, Observation, ZoneStat, StressResult
 │   ├── auth.py               # JWT creation, password hashing, auth dependencies
 │   ├── routers/
-│   │   ├── auth.py           # Register, login, logout routes
+│   │   ├── auth.py           # Register, login, logout, password reset
+│   │   ├── insights.py       # Compare dates, report, field visits
+│   │   ├── settings.py       # Settings page
 │   │   ├── farms.py          # Add farm, farm detail, field weather, boundary validation
 │   │   └── analysis.py       # Run analysis pipeline, view results
 │   ├── services/
 │   │   ├── pipeline.py       # Analyses one picture; shared by the button and automatic checks
 │   │   ├── scheduler.py      # Backfill and daily check
-│   │   ├── alerts.py         # Stress e-mails
+│   │   ├── alerts.py         # Stress and password e-mails
+│   │   ├── history.py        # Health over time, comparing dates, accuracy
+│   │   ├── attempts.py       # Limits wrong passwords
 │   │   ├── satellite.py      # STAC search, windowed band reads
 │   │   ├── geospatial.py     # NDVI/NDWI, zone generation, zone stats
 │   │   ├── stress.py         # Rule-based stress detection
@@ -215,8 +232,8 @@ Key settings in `app/config.py` (can be overridden via environment variables):
 | `DAILY_CHECK_HOUR_UTC` | 3 | Hour of the daily check |
 | `ALERT_START_SHARE` / `ALERT_WORSE_BY` / `ALERT_CLEAR_SHARE` | 0.20 / 0.20 / 0.10 | Alert limits, as shares of the field |
 | `ALERT_CONFIRM_PICTURES` | 2 | Pictures in a row that must show the stress (1 = sooner, more false alarms) |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | Gmail, 587 | E-mail account for alerts |
-| `PUBLIC_URL` | empty | Site address for the link in alerts |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | Gmail, 587 | E-mail account for alerts and password links |
+| `PUBLIC_URL` | empty | Site address for the links in e-mails |
 | `ZONE_CELL_SIZE_M` | 100 | Zone grid cell size in meters |
 | `Z_SCORE_THRESHOLD` | -1.5 | Z-score below which a zone is flagged |
 | `RELATIVE_DEVIATION_THRESHOLD` | -0.15 | Relative deviation threshold |

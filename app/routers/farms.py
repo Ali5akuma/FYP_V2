@@ -11,7 +11,7 @@ from app.database import get_db
 from app.models import User, Farm
 from app.auth import get_current_user
 from app.config import settings
-from app.services import land_check, pipeline, place, scheduler, weather
+from app.services import history, land_check, pipeline, place, scheduler, weather
 from app.templating import templates
 from app.units import format_area
 
@@ -146,7 +146,8 @@ def farm_detail(request: Request, farm_id: int, land: str = "", user: User = Dep
         {"request": request, "user": user, "farm": farm, "field_lat": centre.y, "field_lon": centre.x,
          "land": land_check.describe(checked) if checked else None, "stopped": land == "stopped",
          "land_check_on": settings.LAND_CHECK_ENABLED, "auto_on": settings.AUTO_ANALYSIS_ENABLED,
-         "backfill_days": settings.BACKFILL_DAYS, "planted": pipeline.planted_on(farm)},
+         "backfill_days": settings.BACKFILL_DAYS, "planted": pipeline.planted_on(farm),
+         "trend": history.trend(db, farm)},
     )
 
 

@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block title %}Settings — Crop Pulse{% endblock %}
-{% block head %}<link rel="stylesheet" href="/static/settings.css">{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ asset('settings.css') }}">{% endblock %}
 {% macro choice(field, value, current, title, note='') %}
 <label class="choice"><input type="radio" name="{{ field }}" value="{{ value }}"{{ ' checked' if value == current }}><span>{{ title }}{% if note %}<small>{{ note }}</small>{% endif %}</span></label>
 {% endmacro %}

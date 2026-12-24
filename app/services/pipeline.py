@@ -16,8 +16,8 @@ from sqlalchemy.dialects.sqlite import insert
 from sqlalchemy.orm import Session
 
 from app.config import settings
-from app.models import (Acquisition, Alert, Farm, FieldImage, FieldSchedule, LandCheck, Observation, StressResult, Zone,
-                        ZoneStat)
+from app.models import (Acquisition, Alert, Farm, FieldImage, FieldSchedule, FieldVisit, LandCheck, Observation,
+                        StressResult, Zone, ZoneStat)
 from app.services import geospatial, satellite, stress
 
 logger = logging.getLogger(__name__)
@@ -163,7 +163,7 @@ def delete_field(db: Session, farm: Farm, wait: float = 90) -> None:
         observations = select(Observation.id).where(Observation.farm_id == farm_id)
         for table in (StressResult, ZoneStat):
             db.query(table).filter(table.observation_id.in_(observations)).delete(synchronize_session=False)
-        for table in (Alert, FieldImage, FieldSchedule, LandCheck, Observation, Acquisition, Zone):
+        for table in (Alert, FieldVisit, FieldImage, FieldSchedule, LandCheck, Observation, Acquisition, Zone):
             db.query(table).filter(table.farm_id == farm_id).delete(synchronize_session=False)
         db.query(Farm).filter(Farm.id == farm_id).delete(synchronize_session=False)
         db.commit()

@@ -1,9 +1,10 @@
 {% extends "base.html" %}
 {% block title %}{{ farm.name }} — Crop Pulse{% endblock %}
 {% block head %}
-<link rel="stylesheet" href="/static/weather.css">
-<link rel="stylesheet" href="/static/sky.css">
-<link rel="stylesheet" href="/static/land_check.css">
+<link rel="stylesheet" href="{{ asset('weather.css') }}">
+<link rel="stylesheet" href="{{ asset('sky.css') }}">
+<link rel="stylesheet" href="{{ asset('insights.css') }}">
+<link rel="stylesheet" href="{{ asset('land_check.css') }}">
 {% endblock %}
 {% block content %}
 
@@ -107,6 +108,28 @@
     </div>
 </div>
 
+{% if trend | length > 1 %}
+<section class="surface" id="trend" data-results="/analysis/{{ farm.id }}/results" aria-labelledby="trend-title">
+    <div class="surface-header">
+        <h2 class="surface-title" id="trend-title">Crop health over time</h2>
+        <a class="btn btn-secondary btn-sm" href="/analysis/{{ farm.id }}/compare">Compare two dates</a>
+    </div>
+    <div class="surface-body">
+        <div class="segmented" role="group" aria-label="What the chart shows" style="margin-bottom:0.9rem;">
+            <button type="button" class="seg-btn active" data-measure="greenness" aria-pressed="true">Greenness</button>
+            <button type="button" class="seg-btn" data-measure="moisture" aria-pressed="false">Leaf moisture</button>
+            <button type="button" class="seg-btn" data-measure="weak" aria-pressed="false">Weak area</button>
+        </div>
+        <div class="trend-chart" tabindex="0" role="group" aria-label="Chart of crop health for each satellite picture. Use the left and right arrow keys to read each date and Enter to open it. The dates are also listed below.">
+            <div class="trend-canvas"></div>
+            <div class="trend-tip" role="status" hidden></div>
+        </div>
+        <p class="trend-words" id="trend-words"></p>
+    </div>
+    <script type="application/json" id="trend-data">{{ trend | tojson }}</script>
+</section>
+{% endif %}
+
 <div class="surface">
     <div class="surface-header">
         <div>
@@ -137,10 +160,12 @@
                 <tr>
                     <td class="mono">{{ image.image_date }}</td>
                     <td>
+                        {% set point = trend | selectattr('obs', 'equalto', image.observation_id) | first if image.status == 'DONE' else none %}
                         <span class="severity-badge severity-{{ {'DONE': 'COMPLETED', 'GAVE_UP': 'FAILED', 'FAILED': 'PENDING', 'RUNNING': 'PENDING'}.get(image.status, 'UNDETERMINED') }}">
                             {{- {'DONE': 'Done', 'SKIPPED': 'Skipped', 'FAILED': 'Will try again', 'GAVE_UP': 'Did not finish'}.get(image.status, 'In progress') -}}
                         </span>
                         {% if image.reason %}<div class="surface-caption">{{ image.reason }}</div>{% endif %}
+                        {% if point and point.greenness is not none %}<div class="surface-caption">Greenness {{ '%.2f' % point.greenness }}</div>{% endif %}
                         {% if image.status == 'DONE' and planted and image.image_date < planted %}<div class="surface-caption">Before planting</div>{% endif %}
                     </td>
                     <td style="text-align:right;">
@@ -163,9 +188,10 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="/static/sky.js"></script>
-<script src="/static/weather.js"></script>
-<script src="/static/land_check.js"></script>
+<script src="{{ asset('sky.js') }}"></script>
+<script src="{{ asset('weather.js') }}"></script>
+<script src="{{ asset('trend.js') }}"></script>
+<script src="{{ asset('land_check.js') }}"></script>
 <script>
 function startAnalysis(btn) {
     btn.disabled = true;

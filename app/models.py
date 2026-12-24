@@ -136,6 +136,23 @@ class Alert(Base):
     farm = relationship("Farm")
 
 
+class FieldVisit(Base):
+    """What the farmer found at a spot, next to what the app had said about it."""
+    __tablename__ = "field_visits"
+    __table_args__ = (UniqueConstraint("farm_id", "image_date", "zone_code"),)
+    id = Column(Integer, primary_key=True)
+    farm_id = Column(Integer, ForeignKey("farms.id"), nullable=False)
+    image_date = Column(Date, nullable=False)
+    zone_code = Column(String(10), nullable=False)
+    predicted = Column(String(20), nullable=False)  # the app's level at the time of the report
+    seen = Column(String(10), nullable=False)  # healthy or weak
+    cause = Column(String(20), nullable=False, default="")
+    note = Column(String(300), nullable=False, default="")
+    visited_on = Column(Date, nullable=False)
+    created_at = Column(DateTime, default=datetime.datetime.utcnow)
+    farm = relationship("Farm")
+
+
 class Zone(Base):
     __tablename__ = "zones"
     id = Column(Integer, primary_key=True, index=True)

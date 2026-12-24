@@ -12,13 +12,13 @@ from fastapi.testclient import TestClient
 from app.config import settings
 from app.database import Base, SessionLocal, engine
 from app.main import app
-from app.models import (Acquisition, Alert, Farm, FieldImage, FieldSchedule, LandCheck, Observation, StressResult, User,
-                        Zone, ZoneStat)
+from app.models import (Acquisition, Alert, Farm, FieldImage, FieldSchedule, FieldVisit, LandCheck, Observation,
+                        StressResult, User, Zone, ZoneStat)
 from app.services import alerts, pipeline
 from app.units import format_area, format_clock
 from fakes import BOUNDARY, day_ago
 
-FIELD_TABLES = (Acquisition, Alert, FieldImage, FieldSchedule, LandCheck, Observation, Zone)
+FIELD_TABLES = (Acquisition, Alert, FieldImage, FieldSchedule, FieldVisit, LandCheck, Observation, Zone)
 PREFERENCES = dict(area_unit="kanal", temp_unit="F", time_format="12", alerts_on="true", alert_level="normal", map_base="osm",
                    home_province="Sindh", usual_crop="cotton")
 
@@ -172,6 +172,8 @@ def test_delete_removes_everything_of_that_field_only(db, client, sky):
         image = db.query(FieldImage).filter_by(farm_id=farm.id, status="DONE").first()
         db.add(Alert(farm_id=farm.id, kind="NEW", image_date=image.image_date,
                      stressed_share=0.3, status="SENT"))
+        db.add(FieldVisit(farm_id=farm.id, image_date=image.image_date, zone_code="Z001", predicted="HIGH", seen="weak",
+                          visited_on=image.image_date))
         db.commit()
     ids = first.id, second.id
     kept = {t: db.query(t).filter_by(farm_id=ids[1]).count() for t in FIELD_TABLES}

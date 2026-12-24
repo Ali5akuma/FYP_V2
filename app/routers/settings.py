@@ -7,10 +7,10 @@ from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.auth import get_current_user, hash_password, verify_password
+from app.auth import MIN_PASSWORD, get_current_user, own_settings, replace_password, verify_password
 from app.config import settings
 from app.database import get_db
-from app.models import Farm, User, UserSettings
+from app.models import Farm, User
 from app.routers.auth import set_session_cookie
 from app.services import alerts, pipeline, scheduler
 from app.templating import templates
@@ -21,7 +21,6 @@ router = APIRouter(prefix="/settings", tags=["settings"])
 CROPS = ["wheat", "rice", "cotton", "sugarcane", "maize", "other"]
 PROVINCES = ["Punjab", "Sindh", "Khyber Pakhtunkhwa", "Balochistan", "Islamabad Capital Territory",
              "Azad Jammu & Kashmir", "Gilgit-Baltistan"]  # same names as in add_farm.html
-MIN_PASSWORD = 6
 SAVED = {
     "name": ("account", "Your name was saved."),
     "email": ("account", "Your email was changed. Alerts now go to the new address."),
@@ -30,12 +29,6 @@ SAVED = {
     "renamed": ("fields", "The field was renamed."),
     "deleted": ("fields", "The field and its results were deleted."),
 }
-
-
-def own_settings(db: Session, user: User) -> UserSettings:
-    if not user.settings:
-        user.settings = UserSettings(**UserSettings.DEFAULTS)
-    return user.settings
 
 
 def done(what: str) -> RedirectResponse:
@@ -77,7 +70,7 @@ def change_name(request: Request, full_name: str = Form(""), user: User = Depend
     full_name = " ".join(full_name.split())
     if len(full_name) > 80:
         return page(request, user, "account", "Please use a name of up to 80 letters.", status_code=400)
-    own_settings(db, user).full_name = full_name
+    own_settings(user).full_name = full_name
     db.commit()
     return done("name")
 
@@ -118,8 +111,7 @@ def change_password(request: Request, password: str = Form(""), new_password: st
         error = "The password was not changed: the two new passwords are different."
     if error:
         return page(request, user, "account", error, status_code=400)
-    user.hashed_password = hash_password(new_password)
-    own_settings(db, user).session_version += 1
+    replace_password(user, new_password)
     db.commit()
     response = done("password")
     set_session_cookie(response, user)  # this device stays signed in
@@ -136,7 +128,7 @@ def change_preferences(
                (home_province, ["", *PROVINCES]), (usual_crop, ["", *CROPS])]
     if not all(value in options for value, options in allowed):
         raise HTTPException(400, "Unknown option")
-    prefs = own_settings(db, user)
+    prefs = own_settings(user)
     if (prefs.alerts_on, prefs.alert_level) != (alerts_on, alert_level):
         prefs.alerts_from = datetime.utcnow()
     prefs.area_unit, prefs.temp_unit, prefs.map_base = area_unit, temp_unit, map_base

@@ -2,8 +2,8 @@
 {% block title %}Crop health — {{ farm.name }} — Crop Pulse{% endblock %}
 {% block head %}
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" />
-<link rel="stylesheet" href="/static/land_check.css">
-<link rel="stylesheet" href="/static/results.css">
+<link rel="stylesheet" href="{{ asset('land_check.css') }}">
+<link rel="stylesheet" href="{{ asset('results.css') }}">
 {% endblock %}
 {% block content %}
 {% set s = farm_summary %}
@@ -28,6 +28,8 @@
         </p>
     </div>
     <div class="header-actions">
+        <a href="/analysis/{{ farm.id }}/compare{% if acquisition and acquisition.acquisition_date %}?b={{ acquisition.acquisition_date.date() }}{% endif %}" class="btn btn-secondary">Compare dates</a>
+        {% if has_report %}<a href="/analysis/{{ farm.id }}/report?obs_id={{ observation.id }}" class="btn btn-secondary">Report</a>{% endif %}
         <a href="/farms/{{ farm.id }}" class="btn btn-secondary">Back to field</a>
     </div>
 </div>
@@ -145,6 +147,33 @@
 </div>
 
 <p class="results-note">This is a guide from satellite pictures. Always check the field yourself before you water, spray or fertilise.</p>
+
+{% if can_visit %}
+<section class="surface" id="visit" aria-labelledby="visit-title">
+    <div class="surface-header"><h2 class="surface-title" id="visit-title">Been to the field?</h2><a class="btn btn-ghost btn-sm" href="/accuracy">All visits</a></div>
+    <form class="surface-body" method="post" action="/analysis/{{ farm.id }}/visits" style="max-width:640px;">
+        <p class="surface-caption" style="margin-bottom:0.9rem;">Tell us what you found at one spot. This shows how often the app is right. Report healthy spots too.</p>
+        <input type="hidden" name="obs_id" value="{{ observation.id }}">
+        <div class="form-grid-2">
+            <div class="form-group"><label class="form-label" for="visit-zone">Which spot?</label>
+                <select class="form-select" id="visit-zone" name="zone_code" required>
+                    {% if s.priority_zones %}<optgroup label="Weak spots">{% for z in s.priority_zones %}<option value="{{ z.code }}">{{ loop.index }}. {{ z.where or 'Zone' }} ({{ z.code }})</option>{% endfor %}</optgroup>{% endif %}
+                    {% set listed = s.priority_zones | map(attribute='code') | list %}
+                    <optgroup label="Other zones">{% for zd in zone_data if zd.zone.code in visible and zd.zone.code not in listed %}<option value="{{ zd.zone.code }}">Zone {{ zd.zone.code }}</option>{% endfor %}</optgroup>
+                </select></div>
+            <div class="form-group"><label class="form-label" for="visit-day">When?</label>
+                <input class="form-input" type="date" id="visit-day" name="visited_on" value="{{ today }}" min="{{ acquisition.acquisition_date.date() }}" max="{{ today }}" required></div>
+            <div class="form-group"><label class="form-label" for="visit-seen">How did the plants look?</label>
+                <select class="form-select" id="visit-seen" name="seen" required><option value="">Choose…</option><option value="healthy">Healthy</option><option value="weak">Weak, dry or damaged</option></select></div>
+            <div class="form-group" id="visit-cause-box" hidden><label class="form-label" for="visit-cause">Why, if you know</label>
+                <select class="form-select" id="visit-cause" name="cause"><option value="">Not sure</option>{% for key, name in causes.items() %}<option value="{{ key }}">{{ name }}</option>{% endfor %}</select></div>
+        </div>
+        <div class="form-group"><label class="form-label" for="visit-note">Note (optional)</label><input class="form-input" id="visit-note" name="note" maxlength="300"></div>
+        <button class="btn btn-primary">Save visit</button>
+    </form>
+    <script>document.getElementById('visit-seen').addEventListener('change', e => { document.getElementById('visit-cause-box').hidden = e.target.value !== 'weak'; });</script>
+</section>
+{% endif %}
 
 <details class="surface details" id="full-details">
     <summary>
