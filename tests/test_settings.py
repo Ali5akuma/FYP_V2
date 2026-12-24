@@ -15,11 +15,11 @@ from app.main import app
 from app.models import (Acquisition, Alert, Farm, FieldImage, FieldSchedule, LandCheck, Observation, StressResult, User,
                         Zone, ZoneStat)
 from app.services import alerts, pipeline
-from app.units import format_area
+from app.units import format_area, format_clock
 from fakes import BOUNDARY, day_ago
 
 FIELD_TABLES = (Acquisition, Alert, FieldImage, FieldSchedule, LandCheck, Observation, Zone)
-PREFERENCES = dict(area_unit="kanal", temp_unit="F", alerts_on="true", alert_level="normal", map_base="osm",
+PREFERENCES = dict(area_unit="kanal", temp_unit="F", time_format="12", alerts_on="true", alert_level="normal", map_base="osm",
                    home_province="Sindh", usual_crop="cotton")
 
 
@@ -99,7 +99,7 @@ def test_preferences_are_used_everywhere(db, client):
     page = client.get("/farms/add").text
     assert '<option value="cotton" selected>' in page
     prefs = json.loads(re.search(r"USER_PREFS = (\{.*?\});", page)[1])
-    assert prefs == {"area": "kanal", "temp": "F", "base": "osm", "province": "Sindh"}
+    assert prefs == {"area": "kanal", "temp": "F", "clock": "12", "base": "osm", "province": "Sindh"}
 
 
 def test_every_province_is_known_to_the_map(client):
@@ -109,7 +109,7 @@ def test_every_province_is_known_to_the_map(client):
         assert f"'{province}': {{" in page or f'"{province}": {{' in page, province
 
 
-@pytest.mark.parametrize("change", [{"area_unit": "bigha"}, {"temp_unit": "K"}, {"temp_unit": "CF"}, {"alert_level": "x"},
+@pytest.mark.parametrize("change", [{"area_unit": "bigha"}, {"temp_unit": "K"}, {"temp_unit": "CF"}, {"time_format": "1"}, {"alert_level": "x"},
                                     {"map_base": "x"}, {"home_province": "x"}, {"usual_crop": "x"}])
 def test_unknown_options_are_refused(db, client, change):
     assert client.post("/settings/preferences", data={**PREFERENCES, **change}).status_code in (400, 422)
@@ -256,3 +256,27 @@ def test_no_email_when_alerts_are_off(db, client, monkeypatch):
     db.commit()
     alerts.record(db, db.get(Farm, farm.id))
     assert db.query(Alert).count() == 0
+
+
+@pytest.mark.parametrize("hour,minute,text", [(0, 5, "12:05 AM"), (9, 0, "9:00 AM"), (12, 0, "12:00 PM"), (17, 17, "5:17 PM")])
+def test_twelve_hour_clock(hour, minute, text):
+    at = datetime(2026, 12, 24, hour, minute)
+    assert format_clock(at, "12") == text
+    assert format_clock(at, "24") == f"{hour:02d}:{minute:02d}"
+
+
+def test_settings_saved_by_an_older_version_are_kept(tmp_path, monkeypatch):
+    from sqlalchemy import create_engine, text
+    from app import database
+    old = create_engine(f"sqlite:///{(tmp_path / 'old.db').as_posix()}")
+    monkeypatch.setattr(database, "engine", old)
+    database.prepare_tables()
+    with old.begin() as c:
+        c.execute(text("ALTER TABLE user_settings DROP COLUMN time_format"))
+        c.execute(text("INSERT INTO user_settings (user_id, full_name, temp_unit, area_unit, alerts_on, alert_level, map_base, "
+                       "home_province, usual_crop, session_version) VALUES (1, 'Ali', 'F', 'acre', 1, 'early', 'sat', '', '', 3)"))
+    database.prepare_tables()
+    database.prepare_tables()  # starting again changes nothing
+    with old.connect() as c:
+        assert c.execute(text("SELECT full_name, area_unit, time_format FROM user_settings")).all() == [("Ali", "acre", "24")]
+    old.dispose()

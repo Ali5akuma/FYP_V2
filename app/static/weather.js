@@ -99,13 +99,13 @@
         if (hours.length > 2) {
             const by = pick => hours.reduce((a, b) => pick(b.humidity, a.humidity) ? b : a);
             const high = by((a, b) => a > b), low = by((a, b) => a < b);
-            facts.appendChild(el('div', 'humid-facts', 'Highest ' + percent(high.humidity) + ' at ' + high.at));
-            facts.appendChild(el('div', 'humid-facts', 'Lowest ' + percent(low.humidity) + ' at ' + low.at));
+            facts.appendChild(el('div', 'humid-facts', 'Highest ' + percent(high.humidity) + ' at ' + Units.clock(high.at)));
+            facts.appendChild(el('div', 'humid-facts', 'Lowest ' + percent(low.humidity) + ' at ' + Units.clock(low.at)));
             if (has(hours[0].dew_point)) facts.appendChild(el('div', 'humid-facts', 'Dew forms below ' + degrees(hours[0].dew_point)));
             box.appendChild(humidityChart(hours));
         }
         if (data.note) {
-            box.appendChild(add(el('div', 'weather-note weather-note-' + data.note.level), icon('drop'), el('span', '', data.note.text)));
+            box.appendChild(add(el('div', 'weather-note weather-note-' + data.note.level), icon('drop'), el('span', '', Units.clockText(data.note.text))));
         }
         return add(el('div', 'weather-section'), sectionTitle('Humidity', 'Next 24 hours, forecast'), box);
     }
@@ -128,7 +128,7 @@
             const h = hours[chosen];
             dot.setAttribute('cx', x(chosen));
             dot.setAttribute('cy', y(h.humidity));
-            read.textContent = (chosen ? h.at : 'This hour') + ': ' + percent(h.humidity) + ' humidity, ' + degrees(h.temp);
+            read.textContent = (chosen ? Units.clock(h.at) : 'This hour') + ': ' + percent(h.humidity) + ' humidity, ' + degrees(h.temp);
         }
 
         function paint() {
@@ -147,7 +147,7 @@
             put('polyline', { points: line, class: 'humid-line' });
             const every = width < 420 ? 6 : 3;
             hours.forEach((h, i) => {
-                if (i % every === 0) put('text', { x: x(i), y: bottom + 16, 'text-anchor': i ? i === hours.length - 1 ? 'end' : 'middle' : 'start' }, h.at);
+                if (i % every === 0) put('text', { x: x(i), y: bottom + 16, 'text-anchor': i ? i === hours.length - 1 ? 'end' : 'middle' : 'start' }, Units.clock(h.at, true));
             });
             dot = put('circle', { r: 5, class: 'humid-dot' });
             canvas.replaceChildren(root);
@@ -438,7 +438,7 @@
             const wasOpen = body.querySelector('.weather-daily[open]');
             body.replaceChildren(...parts);
             if (wasOpen) body.querySelector('.weather-daily').open = true;
-            updated.textContent = 'Updated ' + data.updated + ' (field time)';
+            updated.textContent = 'Updated ' + Units.clock(data.updated) + ' (field time)';
             updated.hidden = false;
         } catch (err) {
             console.warn('Weather panel:', err.name, err.message);

@@ -128,11 +128,11 @@ def change_password(request: Request, password: str = Form(""), new_password: st
 
 @router.post("/preferences")
 def change_preferences(
-    area_unit: str = Form(...), temp_unit: str = Form(...), alerts_on: bool = Form(False), alert_level: str = Form(...),
+    area_unit: str = Form(...), temp_unit: str = Form(...), time_format: str = Form(...), alerts_on: bool = Form(False), alert_level: str = Form(...),
     map_base: str = Form(...), home_province: str = Form(""), usual_crop: str = Form(""),
     user: User = Depends(get_current_user), db: Session = Depends(get_db),
 ):
-    allowed = [(area_unit, AREA_UNITS), (temp_unit, ("C", "F")), (alert_level, alerts.LEVELS), (map_base, ("sat", "osm")),
+    allowed = [(area_unit, AREA_UNITS), (temp_unit, ("C", "F")), (time_format, ("24", "12")), (alert_level, alerts.LEVELS), (map_base, ("sat", "osm")),
                (home_province, ["", *PROVINCES]), (usual_crop, ["", *CROPS])]
     if not all(value in options for value, options in allowed):
         raise HTTPException(400, "Unknown option")
@@ -140,6 +140,7 @@ def change_preferences(
     if (prefs.alerts_on, prefs.alert_level) != (alerts_on, alert_level):
         prefs.alerts_from = datetime.utcnow()
     prefs.area_unit, prefs.temp_unit, prefs.map_base = area_unit, temp_unit, map_base
+    prefs.time_format = time_format
     prefs.alerts_on, prefs.alert_level = alerts_on, alert_level
     prefs.home_province, prefs.usual_crop = home_province, usual_crop
     db.commit()

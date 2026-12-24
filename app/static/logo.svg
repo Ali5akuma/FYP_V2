@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Crop Pulse">
+  <!-- A heartbeat line that grows into a seedling -->
+  <defs>
+    <linearGradient id="field" x1="0" y1="0" x2="0.6" y2="1">
+      <stop offset="0" stop-color="#2E9A63"/>
+      <stop offset="1" stop-color="#14512F"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="url(#field)"/>
+  <path d="M33 30C21 31 13 24 12 12C25 11 33 18 33 30Z" fill="#A9E5B8"/>
+  <path d="M33 30C33 19 40 10 53 9C54 22 46 30 33 30Z" fill="#FFFFFF"/>
+  <path d="M8 45H19L24 37L29 54L33 29L38 45H56" fill="none" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

@@ -30,12 +30,13 @@ class User(Base):
 class UserSettings(Base):
     """Kept apart from users, so adding it needs no change to existing tables."""
     __tablename__ = "user_settings"
-    DEFAULTS = dict(full_name="", temp_unit="C", area_unit="ha", alerts_on=True, alert_level="normal",
+    DEFAULTS = dict(full_name="", temp_unit="C", area_unit="ha", time_format="24", alerts_on=True, alert_level="normal",
                     map_base="sat", home_province="", usual_crop="", session_version=0)
     user_id = Column(Integer, ForeignKey("users.id"), primary_key=True)
     full_name = Column(String(80), nullable=False)
     temp_unit = Column(String(1), nullable=False)  # C or F
     area_unit = Column(String(10), nullable=False)  # ha, acre or kanal
+    time_format = Column(String(2), nullable=False, server_default="24")  # 24 or 12
     alerts_on = Column(Boolean, nullable=False)
     alert_level = Column(String(10), nullable=False)  # early, normal or serious
     alerts_from = Column(DateTime, nullable=True)  # only stress found after this is e-mailed

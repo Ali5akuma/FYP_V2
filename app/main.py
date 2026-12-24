@@ -9,7 +9,7 @@ from fastapi import FastAPI, Request, Depends
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
-from app.database import engine, Base, get_db
+from app.database import engine, get_db, prepare_tables
 from app.models import Farm
 from app.auth import get_current_user_optional
 from app.routers import auth, farms, analysis, settings as settings_page
@@ -18,7 +18,7 @@ from app.templating import templates
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")
 
-Base.metadata.create_all(bind=engine)
+prepare_tables()
 
 
 @asynccontextmanager

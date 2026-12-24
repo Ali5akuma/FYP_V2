@@ -1,5 +1,5 @@
-/* Shows areas and temperatures in the units chosen under Settings. Same rules as app/units.py. */
-const PREFS = Object.assign({ area: 'ha', temp: 'C', base: 'sat', province: '' }, window.USER_PREFS);
+/* Shows areas, temperatures and times the way they were chosen under Settings. Same rules as app/units.py. */
+const PREFS = Object.assign({ area: 'ha', temp: 'C', clock: '24', base: 'sat', province: '' }, window.USER_PREFS);
 
 const Units = {
     area(ha, digits = 1) {
@@ -13,6 +13,13 @@ const Units = {
         }
         return number(ha) + ' ha';
     },
+    // Takes 17:05. With `short`, whole hours lose their minutes: 5 PM.
+    clock(at, short) {
+        if (PREFS.clock !== '12') return at;
+        const [h, m] = at.split(':');
+        return (h % 12 || 12) + (short && m === '00' ? '' : ':' + m) + (h < 12 ? ' AM' : ' PM');
+    },
+    clockText: text => text.replace(/\b\d\d:\d\d\b/g, at => Units.clock(at)),
     tempUnit: '°' + PREFS.temp,
     temp: c => PREFS.temp === 'F' ? c * 9 / 5 + 32 : c,
     // For sentences written by the server, which are always in °C.

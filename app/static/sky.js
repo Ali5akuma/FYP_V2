@@ -41,7 +41,7 @@
     let scenes = 0;
     window.fieldSky = function (sky, current, top) {
         const field = at => new Date((at + sky.utc_offset) * 1000); // read with getUTC...
-        const clock = at => field(at).toISOString().slice(11, 16);
+        const clock = at => Units.clock(field(at).toISOString().slice(11, 16));
         const date = at => field(at).toISOString().slice(0, 10);
         const events = kind => sky.events.filter(e => e.kind === kind).map(e => e.at);
         const next = (kind, at) => events(kind).find(t => t > at);

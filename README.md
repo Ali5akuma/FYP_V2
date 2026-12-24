@@ -70,7 +70,7 @@ The Add Field page finds villages, towns, cities and districts in Pakistan by na
 ### 9. Settings
 Each user has a Settings page with an overview, and can change:
 - **Account:** full name (the username used to sign in stays), e-mail (needs the current password) and password (signs out every other device).
-- **Units:** hectares, acres, or kanal and marla (1 marla = 272.25 sq ft, 20 marla = 1 kanal, 8 kanal = 1 acre); °C or °F. The database and the CSV export always use hectares.
+- **Units:** hectares, acres, or kanal and marla (1 marla = 272.25 sq ft, 20 marla = 1 kanal, 8 kanal = 1 acre); °C or °F. 12-hour or 24-hour times. The database and the CSV export always use hectares.
 - **Stress alerts:** on or off, and how early: from 10%, 20% or 40% of the field. These scale the `ALERT_*` limits below.
 - **Defaults:** map background, province and usual crop.
 - **Fields:** rename, or delete for good with all results.

@@ -8,6 +8,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="icon" type="image/svg+xml" href="/static/logo.svg">
     <link rel="stylesheet" href="/static/style.css">
     {% block head %}{% endblock %}
 </head>
@@ -18,14 +19,7 @@
 
         <aside class="sidebar" id="sidebar">
             <a href="/" class="brand-lockup">
-                <span class="brand-mark" aria-hidden="true">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                        <rect x="3" y="3" width="7" height="7" rx="1"></rect>
-                        <rect x="14" y="3" width="7" height="7" rx="1"></rect>
-                        <rect x="3" y="14" width="7" height="7" rx="1"></rect>
-                        <path d="M14 17.5h7M17.5 14v7"></path>
-                    </svg>
-                </span>
+                <img class="brand-mark" src="/static/logo.svg" alt="">
                 <span class="brand-text">
                     <span class="brand-name">Crop Pulse</span>
                     <span class="brand-sub">Crop health from satellite</span>
@@ -75,14 +69,7 @@
         <div class="main-wrapper">
             <header class="mobile-topbar">
                 <a href="/" style="display:flex; align-items:center; gap:0.55rem; color:var(--ink-primary); font-weight:700;">
-                    <span class="brand-mark" style="width:26px; height:26px;">
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-                            <rect x="3" y="3" width="7" height="7" rx="1"></rect>
-                            <rect x="14" y="3" width="7" height="7" rx="1"></rect>
-                            <rect x="3" y="14" width="7" height="7" rx="1"></rect>
-                            <path d="M14 17.5h7M17.5 14v7"></path>
-                        </svg>
-                    </span>
+                    <img class="brand-mark" src="/static/logo.svg" alt="" style="width:28px; height:28px;">
                     Crop Pulse
                 </a>
                 <button class="mobile-menu-btn" type="button" onclick="toggleSidebar(true)" aria-label="Open menu">
@@ -105,7 +92,7 @@
 
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     {% if user %}
-    <script>window.USER_PREFS = {{ {'area': user.prefs.area_unit, 'temp': user.prefs.temp_unit, 'base': user.prefs.map_base, 'province': user.prefs.home_province} | tojson }};</script>
+    <script>window.USER_PREFS = {{ {'area': user.prefs.area_unit, 'temp': user.prefs.temp_unit, 'clock': user.prefs.time_format, 'base': user.prefs.map_base, 'province': user.prefs.home_province} | tojson }};</script>
     <script src="/static/units.js"></script>
     {% endif %}
     <script>
