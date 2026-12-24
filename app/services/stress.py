@@ -1,9 +1,9 @@
 import logging
 from typing import Optional
-from shapely.geometry import shape
-from sqlalchemy.orm import Session
 
-from app.models import ZoneStat, StressResult, Zone
+import numpy as np
+from shapely.geometry import shape
+
 from app.config import settings
 
 logger = logging.getLogger(__name__)
@@ -58,36 +58,19 @@ def classify_severity(z_score: Optional[float], relative_deviation: Optional[flo
     return is_anomalous, severity
 
 
-def compute_baselines(db: Session, zone_id: int, index_type: str, exclude_obs_id: int = None) -> dict:
-    query = db.query(ZoneStat).filter(
-        ZoneStat.zone_id == zone_id,
-        ZoneStat.index_type == index_type,
-        ZoneStat.mean.isnot(None),
-    )
-    if exclude_obs_id:
-        query = query.filter(ZoneStat.observation_id != exclude_obs_id)
-
-    stats = query.all()
-
-    if len(stats) < settings.MIN_BASELINE_SAMPLES:
-        return {"status": "INSUFFICIENT", "mean": None, "std": None, "count": len(stats)}
-
-    means = [s.mean for s in stats]
-    import numpy as np
-    return {
-        "status": "SUFFICIENT",
-        "mean": float(np.mean(means)),
-        "std": float(np.std(means)),
-        "count": len(stats),
-    }
+def compute_baseline(means: list) -> dict:
+    """The zone's normal level, from its readings on earlier pictures."""
+    if len(means) < settings.MIN_BASELINE_SAMPLES:
+        return {"status": "INSUFFICIENT", "mean": None, "std": None, "count": len(means)}
+    return {"status": "SUFFICIENT", "mean": float(np.mean(means)), "std": float(np.std(means)), "count": len(means)}
 
 
-def evaluate_zone(db: Session, zone_id: int, observation_id: int,
-                   current_stats: dict, field_medians: dict) -> list:
+def evaluate_zone(current: dict, field_medians: dict, history: dict) -> list:
+    """Stress per index. `current` holds this picture's zone means; `history` the earlier ones."""
     results = []
     for index_type in ["NDVI", "NDWI"]:
-        stat = current_stats.get(index_type)
-        if not stat or stat["mean"] is None:
+        mean = current.get(index_type)
+        if mean is None:
             results.append({
                 "index_type": index_type,
                 "z_score": None,
@@ -97,18 +80,18 @@ def evaluate_zone(db: Session, zone_id: int, observation_id: int,
             })
             continue
 
-        baseline = compute_baselines(db, zone_id, index_type, exclude_obs_id=observation_id)
+        baseline = compute_baseline(history.get(index_type, []))
         baseline_sufficient = baseline["status"] == "SUFFICIENT"
 
         z_score = None
         if baseline_sufficient:
             std = max(baseline["std"], settings.BASELINE_STD_FLOOR)
-            z_score = (stat["mean"] - baseline["mean"]) / std
+            z_score = (mean - baseline["mean"]) / std
 
         field_median = field_medians.get(index_type)
         relative_deviation = None
         if field_median is not None and field_median != 0:
-            relative_deviation = (stat["mean"] - field_median) / abs(field_median)
+            relative_deviation = (mean - field_median) / abs(field_median)
 
         is_anomalous, severity = classify_severity(z_score, relative_deviation, baseline_sufficient)
 

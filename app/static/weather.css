@@ -55,29 +55,7 @@
 .weather-place-list dt { font-size: 0.74rem; color: var(--ink-secondary); }
 .weather-place-list dd { font-size: 0.88rem; font-weight: 650; overflow-wrap: anywhere; }
 
-/* Right now */
-.weather-now {
-    display: grid;
-    grid-template-columns: minmax(200px, auto) 1fr;
-    gap: 1.25rem 2rem;
-    align-items: center;
-}
-
-.weather-now-main {
-    display: flex;
-    align-items: center;
-    gap: 1rem;
-}
-
-.weather-now-temp {
-    font-size: 2rem;
-    font-weight: 700;
-    letter-spacing: -0.03em;
-    line-height: 1.15;
-}
-
-.weather-now-label { color: var(--ink-secondary); }
-
+/* Right now (the sky scene is in sky.css) */
 .weather-stats {
     display: grid;
     grid-template-columns: repeat(4, 1fr);
@@ -185,7 +163,7 @@
 }
 .weather-group { padding: 1.05rem 1.25rem; min-width: 0; }
 .weather-group-today { grid-column: 1 / -1; background: var(--accent-soft); border-bottom: 1px solid var(--border); }
-.weather-group-past { border-right: 1px solid var(--border); }
+.weather-group-past { border-inline-end: 1px solid var(--border); }
 .weather-group-next { background: var(--bg-subtle); }
 
 .weather-days { list-style: none; }
@@ -207,7 +185,7 @@
     gap: 0.15rem 0.75rem;
     flex-wrap: wrap;
 }
-.weather-day-label { margin-left: 0.5rem; color: var(--ink-secondary); }
+.weather-day-label { margin-inline-start: 0.5rem; color: var(--ink-secondary); }
 .weather-day-temps { display: inline-flex; gap: 0.6rem; white-space: nowrap; }
 .weather-day-temps > :first-child > :last-child { font-weight: 700; }
 
@@ -253,12 +231,11 @@
 
 @media (max-width: 1080px) {
     .weather-place-list { grid-template-columns: 1fr 1fr; }
-    .weather-now { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 860px) {
     .weather-groups { grid-template-columns: 1fr; }
-    .weather-group-past { border-right: none; order: 1; } /* forecast first on phones */
+    .weather-group-past { border-inline-end: none; order: 1; } /* forecast first on phones */
     .weather-group-next { border-bottom: 1px solid var(--border); }
 }
 

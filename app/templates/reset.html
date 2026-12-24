@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}{{ _('New password — Crop Pulse') }}{% endblock %}
+{% block auth_content %}
+<div class="auth-split">
+    <section class="auth-visual">
+        <div style="position:relative; z-index:2; display:flex; align-items:center; gap:0.65rem;">
+            <img class="brand-mark" src="{{ asset('logo.svg') }}" alt="">
+            <span style="font-weight:700; font-size:1rem; letter-spacing:-0.02em;">Crop Pulse</span>
+        </div>
+
+        <div class="auth-visual-content">
+            <h1 class="auth-headline">{{ _('See which parts of your field need attention.') }}</h1>
+            <p class="auth-desc">
+                {{ _('Crop Pulse checks satellite pictures of your field, finds weak or dry spots early, and shows you where to walk first.') }}
+            </p>
+        </div>
+
+        <div></div>
+    </section>
+
+    <section class="auth-form-pane">
+        <div class="auth-card">
+            {% include "_language.html" %}
+            <h2 class="auth-card-title">{{ _('Choose a new password') }}</h2>
+            {% if not valid %}
+            <div class="alert alert-error" role="alert">{{ _('This link is no longer valid. It works once, for 30 minutes.') }}</div>
+            <div class="auth-switch"><a href="/api/auth/forgot">{{ _('Ask for a new link') }}</a></div>
+            {% else %}
+            <p class="auth-card-sub">{{ _('This also signs you out on every other device.') }}</p>
+            {% if error %}<div class="alert alert-error" role="alert">{{ _(error) }}</div>{% endif %}
+            <form method="post" action="/api/auth/reset">
+                <input type="hidden" name="token" value="{{ token }}">
+                <div class="form-group"><label class="form-label" for="new_password">{{ _('New password (at least {n} characters)', n=min_password) }}</label>
+                    <input class="form-input" type="password" name="new_password" id="new_password" minlength="{{ min_password }}" autocomplete="new-password" required autofocus></div>
+                <div class="form-group"><label class="form-label" for="repeat_password">{{ _('New password again') }}</label>
+                    <input class="form-input" type="password" name="repeat_password" id="repeat_password" minlength="{{ min_password }}" autocomplete="new-password" required></div>
+                <button class="btn btn-primary btn-lg btn-block">{{ _('Save password') }}</button>
+            </form>
+            {% endif %}
+        </div>
+    </section>
+</div>
+{% endblock %}

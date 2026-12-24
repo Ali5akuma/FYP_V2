@@ -1,17 +1,16 @@
 import json
 import logging
+import math
 from pathlib import Path
-from typing import Optional
 
 import numpy as np
 import rasterio
-from rasterio.warp import reproject, Resampling, calculate_default_transform
-from rasterio.mask import mask as rio_mask
-from rasterio.transform import from_bounds
-from shapely.geometry import shape, box, mapping
-from shapely.ops import unary_union
-import geopandas as gpd
 from pyproj import Transformer
+from rasterio.features import geometry_mask
+from rasterio.transform import from_origin
+from rasterio.warp import Resampling, reproject
+from shapely.geometry import box, mapping, shape
+from shapely.ops import unary_union
 
 from app.config import settings
 
@@ -27,121 +26,75 @@ def _reproject_boundary(boundary_geojson: dict, target_crs: str):
     return transform(transformer.transform, poly)
 
 
-def _read_band(path: str):
-    with rasterio.open(path) as src:
-        data = src.read(1).astype(np.float32)
-        return data, src.profile, src.transform, src.crs, src.bounds
+def field_grid(boundary_geojson: dict, crs) -> dict:
+    """The 10 m pixels that cover the field. Sentinel-2 pixel edges fall on multiples of 10 m."""
+    poly = _reproject_boundary(boundary_geojson, str(crs))
+    left, bottom, right, top = poly.bounds
+    left, top = math.floor(left / 10) * 10, math.ceil(top / 10) * 10
+    size = (max(1, math.ceil((top - bottom) / 10)), max(1, math.ceil((right - left) / 10)))
+    transform = from_origin(left, top, 10, 10)
+    return {"crs": crs, "transform": transform, "shape": size,
+            "inside": geometry_mask([mapping(poly)], out_shape=size, transform=transform, invert=True)}
 
 
-def _resample_to_10m(band_path: str, ref_profile: dict, ref_transform, ref_crs) -> np.ndarray:
-    with rasterio.open(band_path) as src:
-        dst_data = np.empty((ref_profile["height"], ref_profile["width"]), dtype=np.float32)
-
-        is_scl = "SCL" in str(band_path)
-        resampling = Resampling.nearest if is_scl else Resampling.bilinear
-
-        reproject(
-            source=rasterio.band(src, 1),
-            destination=dst_data,
-            src_transform=src.transform,
-            src_crs=src.crs,
-            dst_transform=ref_transform,
-            dst_crs=ref_crs,
-            resampling=resampling,
-        )
-    return dst_data
+def _onto_grid(band: tuple, grid: dict, resampling) -> np.ndarray:
+    """Resample (values, transform, crs) to the field grid. 0 means no data."""
+    values, transform, crs = band
+    out = np.zeros(grid["shape"], dtype=np.float32)
+    if values.size:
+        reproject(source=values.astype(np.float32), destination=out, src_transform=transform, src_crs=crs,
+                  dst_transform=grid["transform"], dst_crs=grid["crs"], src_nodata=0, dst_nodata=0,
+                  resampling=resampling)
+    return out
 
 
-def _build_cloud_mask(scl: np.ndarray) -> np.ndarray:
-    mask = np.zeros(scl.shape, dtype=bool)
-    for val in SCL_EXCLUDE:
-        mask |= (scl == val)
-    return mask
+def clear_pixels(scl: tuple, grid: dict) -> tuple:
+    """(mask of clear field pixels, clear share of the field, share of the field the picture covers)."""
+    classes = _onto_grid(scl, grid, Resampling.nearest)
+    inside = grid["inside"]
+    total = int(inside.sum())
+    clear = inside & ~np.isin(classes, list(SCL_EXCLUDE))
+    if not total:
+        return clear, 0.0, 0.0
+    return clear, float(clear.sum() / total), float((inside & (classes != 0)).sum() / total)
 
 
-def process_scene(band_paths: dict, boundary_geojson: dict, farm_id: int) -> dict:
-    b04_data, b04_profile, b04_transform, scene_crs, b04_bounds = _read_band(band_paths["B04"])
-    b08_data, _, _, _, _ = _read_band(band_paths["B08"])
+def process_scene(bands: dict, clear: np.ndarray, grid: dict, offset: float) -> dict:
+    """NDVI and NDWI for the clear field pixels. `offset` is taken off the raw values first."""
+    red = _onto_grid(bands["B04"], grid, Resampling.nearest)
+    nir = _onto_grid(bands["B08"], grid, Resampling.nearest)
+    swir = _onto_grid(bands["B11"], grid, Resampling.bilinear)
+    valid = clear & (red > 0) & (nir > 0) & (swir > 0)
+    red, nir, swir = (np.clip(b - offset, 0, None) for b in (red, nir, swir))
 
-    ref_profile = b04_profile.copy()
-    ref_transform = b04_transform
+    def index(a, b):
+        total = a + b
+        usable = valid & (total > 0)
+        out = np.full(total.shape, np.nan, dtype=np.float32)
+        out[usable] = (a[usable] - b[usable]) / total[usable]
+        return out
 
-    b11_resampled = _resample_to_10m(band_paths["B11"], ref_profile, ref_transform, scene_crs)
-    scl_resampled = _resample_to_10m(band_paths["SCL"], ref_profile, ref_transform, scene_crs)
-
-    boundary_utm = _reproject_boundary(boundary_geojson, str(scene_crs))
-
-    clip_profile = ref_profile.copy()
-    clip_transform = ref_transform
-
-    boundary_geom = [mapping(boundary_utm)]
-
-    stacked = np.stack([b04_data, b08_data, b11_resampled, scl_resampled])
-    temp_profile = ref_profile.copy()
-    temp_profile.update(count=4, dtype="float32")
-
-    import tempfile, os
-    temp_path = os.path.join(settings.RASTER_DIR, str(farm_id), "_temp_stack.tif")
-    with rasterio.open(temp_path, "w", **temp_profile) as dst:
-        dst.write(stacked)
-
-    with rasterio.open(temp_path) as src:
-        clipped, clip_transform = rio_mask(src, boundary_geom, crop=True, filled=True, nodata=0)
-
-    os.remove(temp_path)
-
-    b04_clip = clipped[0]
-    b08_clip = clipped[1]
-    b11_clip = clipped[2]
-    scl_clip = clipped[3]
-
-    cloud_mask = _build_cloud_mask(scl_clip)
-    valid_mask = ~cloud_mask & (b04_clip != 0) & (b08_clip != 0)
-
-    total_pixels = np.sum(b04_clip != 0)
-    valid_pixels = np.sum(valid_mask)
-    valid_pixel_ratio = float(valid_pixels / total_pixels) if total_pixels > 0 else 0.0
-
-    denom_ndvi = b08_clip + b04_clip
-    ndvi = np.where((valid_mask) & (denom_ndvi != 0), (b08_clip - b04_clip) / denom_ndvi, np.nan)
-    ndvi = np.clip(ndvi, -1, 1)
-
-    denom_ndwi = b08_clip + b11_clip
-    ndwi = np.where((valid_mask) & (denom_ndwi != 0), (b08_clip - b11_clip) / denom_ndwi, np.nan)
-    ndwi = np.clip(ndwi, -1, 1)
-
-    out_dir = settings.RASTER_DIR / str(farm_id)
-    clip_h, clip_w = ndvi.shape
-    out_profile = {
-        "driver": "GTiff",
-        "dtype": "float32",
-        "width": clip_w,
-        "height": clip_h,
-        "count": 1,
-        "crs": scene_crs,
-        "transform": clip_transform,
-        "nodata": np.nan,
-        "compress": "deflate",
-    }
-
-    ndvi_path = str(out_dir / "ndvi_latest.tif")
-    with rasterio.open(ndvi_path, "w", **out_profile) as dst:
-        dst.write(ndvi[np.newaxis, :, :])
-
-    ndwi_path = str(out_dir / "ndwi_latest.tif")
-    with rasterio.open(ndwi_path, "w", **out_profile) as dst:
-        dst.write(ndwi[np.newaxis, :, :])
-
+    inside = int(grid["inside"].sum())
     return {
-        "ndvi": ndvi,
-        "ndwi": ndwi,
-        "valid_mask": valid_mask,
-        "valid_pixel_ratio": valid_pixel_ratio,
-        "ndvi_path": ndvi_path,
-        "ndwi_path": ndwi_path,
-        "crs": str(scene_crs),
-        "transform": clip_transform,
+        "ndvi": index(nir, red),
+        "ndwi": index(nir, swir),
+        "valid_mask": valid,
+        "valid_pixel_ratio": float(valid.sum() / inside) if inside else 0.0,
+        "crs": str(grid["crs"]),
+        "transform": grid["transform"],
     }
+
+
+def save_index(values: np.ndarray, grid: dict, path) -> str:
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    part = path.with_suffix(".part")  # a crash never leaves a half-written picture behind
+    height, width = values.shape
+    with rasterio.open(part, "w", driver="GTiff", dtype="float32", width=width, height=height, count=1,
+                       crs=grid["crs"], transform=grid["transform"], nodata=np.nan, compress="deflate") as dst:
+        dst.write(values, 1)
+    part.replace(path)
+    return str(path)
 
 
 def generate_zones(boundary_geojson: dict, scene_crs: str, cell_size_m: float = None) -> list:
@@ -213,7 +166,6 @@ def compute_zone_stats(ndvi: np.ndarray, ndwi: np.ndarray, valid_mask: np.ndarra
     from shapely.ops import transform as stransform
     zone_utm = stransform(transformer.transform, zone_poly_4326)
 
-    from rasterio.features import geometry_mask
     zone_mask = ~geometry_mask([mapping(zone_utm)], out_shape=ndvi.shape, transform=transform)
     combined_mask = zone_mask & valid_mask
 

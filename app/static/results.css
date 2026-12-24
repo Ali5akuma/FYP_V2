@@ -91,11 +91,11 @@
 
 /* Advice */
 .todo-list { list-style: none; display: grid; gap: 0.75rem; margin-top: 0.8rem; font-size: 0.95rem; }
-.todo-list li { position: relative; padding-left: 1.2rem; line-height: 1.5; }
+.todo-list li { position: relative; padding-inline-start: 1.2rem; line-height: 1.5; }
 .todo-list li::before {
     content: "";
     position: absolute;
-    left: 0.15rem;
+    inset-inline-start: 0.15rem;
     top: 0.55em;
     width: 7px;
     height: 7px;
@@ -115,7 +115,7 @@
     background: none;
     color: inherit;
     font: inherit;
-    text-align: left;
+    text-align: start;
     cursor: pointer;
     transition: background var(--transition);
 }
@@ -151,7 +151,7 @@
 
 .zone-panel { padding: 1rem; border: 1px solid var(--border); border-radius: var(--radius-sm); }
 .zone-panel-head { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
-.zone-panel-head span { margin-left: 0.4rem; font-size: 0.82rem; color: var(--ink-muted); }
+.zone-panel-head span { margin-inline-start: 0.4rem; font-size: 0.82rem; color: var(--ink-muted); }
 .zone-reading { margin-top: 0.9rem; padding-top: 0.9rem; border-top: 1px solid var(--border); }
 .zone-reading-head { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; font-size: 0.88rem; font-weight: 600; }
 .zone-reading p { margin: 0.3rem 0; font-size: 0.82rem; color: var(--ink-secondary); }

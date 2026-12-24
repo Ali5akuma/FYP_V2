@@ -1,0 +1,39 @@
+/* Settings page. Uses the design tokens from style.css. */
+.settings-page { max-width: 940px; }
+.settings-page .surface { scroll-margin-top: 1rem; }
+.settings-page .kpi-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+.settings-page .kpi-value { font-size: 1.1rem; overflow-wrap: anywhere; }
+.kpi-note { display: block; margin-top: 0.15rem; font-size: 0.8rem; color: var(--ink-muted); overflow-wrap: anywhere; }
+
+.settings-block + .settings-block { margin-top: 1.4rem; padding-top: 1.4rem; border-top: 1px solid var(--border); }
+.settings-block > h3 { font-size: 0.95rem; font-weight: 650; margin-bottom: 0.25rem; }
+.settings-hint { margin-bottom: 0.8rem; font-size: 0.86rem; color: var(--ink-muted); max-width: 70ch; }
+.settings-block form { max-width: 560px; }
+.settings-block summary { width: fit-content; list-style: none; }
+.settings-block summary::-webkit-details-marker { display: none; }
+
+.choices { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.choice { position: relative; flex: 1 1 150px; cursor: pointer; }
+.choice input { position: absolute; opacity: 0; }
+.choice span { display: block; height: 100%; padding: 0.6rem 0.8rem; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); font-size: 0.9rem; font-weight: 600; }
+.choice small { display: block; margin-top: 0.1rem; font-weight: 400; font-size: 0.8rem; color: var(--ink-muted); }
+.choice:hover span { background: var(--bg-subtle); }
+.choice input:checked + span { border-color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
+.choice input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.switch-row { display: flex; align-items: center; gap: 0.6rem; margin-bottom: 0.8rem; font-size: 0.92rem; font-weight: 600; cursor: pointer; }
+.switch-row input { width: 19px; height: 19px; accent-color: var(--accent); }
+
+.field-row { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; padding: 0.85rem 1.25rem; border-top: 1px solid var(--border); }
+.field-row > form { display: flex; gap: 0.45rem; flex: 1 1 280px; }
+.field-row .form-input { flex: 1; min-width: 0; }
+.field-meta { font-size: 0.84rem; color: var(--ink-muted); }
+.btn-danger { background: var(--sev-high); border-color: var(--sev-high); color: #FFFFFF; }
+.btn-danger:hover { filter: brightness(0.9); }
+.btn-delete { color: var(--sev-high); }
+
+.confirm { margin: auto; width: min(430px, calc(100vw - 2rem)); padding: 1.35rem; border: 1px solid var(--border); border-radius: var(--radius-md); box-shadow: var(--shadow-md); color: var(--ink-primary); }
+.confirm::backdrop { background: rgba(23, 33, 27, 0.45); }
+.confirm h2 { font-size: 1.1rem; margin-bottom: 0.4rem; overflow-wrap: anywhere; }
+.confirm p { font-size: 0.92rem; color: var(--ink-secondary); }
+.confirm-actions { display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 1.1rem; }

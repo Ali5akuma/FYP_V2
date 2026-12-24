@@ -1,9 +1,9 @@
 {% extends "base.html" %}
-{% block title %}Crop health — {{ farm.name }} — Crop Pulse{% endblock %}
+{% block title %}{{ _('Crop health') }} — {{ farm.name }} — Crop Pulse{% endblock %}
 {% block head %}
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" />
-<link rel="stylesheet" href="/static/land_check.css">
-<link rel="stylesheet" href="/static/results.css">
+<link rel="stylesheet" href="{{ asset('land_check.css') }}">
+<link rel="stylesheet" href="{{ asset('results.css') }}">
 {% endblock %}
 {% block content %}
 {% set s = farm_summary %}
@@ -15,20 +15,22 @@
 <div class="page-header">
     <div>
         <div class="breadcrumb">
-            <a href="/">My Fields</a>
+            <a href="/">{{ _('My Fields') }}</a>
             <span class="breadcrumb-sep">/</span>
             <a href="/farms/{{ farm.id }}">{{ farm.name }}</a>
             <span class="breadcrumb-sep">/</span>
-            <span>Crop health</span>
+            <span>{{ _('Crop health') }}</span>
         </div>
         <h1 class="page-title">{{ farm.name }}</h1>
         <p class="page-subtitle">
-            {{ farm.crop_type | capitalize }} · {{ '%.1f' % farm.area_ha }} ha ({{ '%.0f' % (farm.area_ha * 2.47105) }} acres)
-            {%- if acquisition and acquisition.acquisition_date %} · Satellite picture from {{ acquisition.acquisition_date.day }} {{ acquisition.acquisition_date.strftime('%b %Y') }}{% endif %}
+            {{ _(farm.crop_type | capitalize) }} · {{ farm.area_ha | area(user) }}
+            {%- if acquisition and acquisition.acquisition_date %} · {{ _('Satellite picture from {date}', date=acquisition.acquisition_date | day) }}{% endif %}
         </p>
     </div>
     <div class="header-actions">
-        <a href="/farms/{{ farm.id }}" class="btn btn-secondary">Back to field</a>
+        <a href="/analysis/{{ farm.id }}/compare{% if acquisition and acquisition.acquisition_date %}?b={{ acquisition.acquisition_date.date() }}{% endif %}" class="btn btn-secondary">{{ _('Compare dates') }}</a>
+        {% if has_report %}<a href="/analysis/{{ farm.id }}/report?obs_id={{ observation.id }}" class="btn btn-secondary">{{ _('Report') }}</a>{% endif %}
+        <a href="/farms/{{ farm.id }}" class="btn btn-secondary">{{ _('Back to field') }}</a>
     </div>
 </div>
 
@@ -36,7 +38,14 @@
 {% with on_results = true %}{% include "_land_check.html" %}{% endwith %}
 {% endif %}
 
-<section class="health health-{{ s.overall_level }}" aria-label="Crop health result">
+{% if already_seen %}
+<div class="alert alert-info" role="status">{{ _('There is no newer clear picture yet. This is the latest result. New pictures are checked automatically every day.') }}</div>
+{% endif %}
+{% if previous_crop %}
+<div class="alert alert-info" role="status">{{ _('This picture was taken before your planting date, so it shows the previous crop or bare soil. It is not used to judge your present crop.') }}</div>
+{% endif %}
+
+<section class="health health-{{ s.overall_level }}" aria-label="{{ _('Crop health result') }}">
     <span class="health-icon" aria-hidden="true">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             {% if s.overall_level in ('NO_STRESS', 'LOW') %}<path d="m5 12.5 4.5 4.5L19 7.5"/>
@@ -45,11 +54,11 @@
         </svg>
     </span>
     <div>
-        <div class="health-label">{{ s.overall_label }}</div>
-        <h2 class="health-headline">{{ s.headline }}</h2>
-        <p class="health-text">{{ s.subline }}</p>
+        <div class="health-label">{{ _(s.overall_label) }}</div>
+        <h2 class="health-headline">{{ _(s.headline) }}</h2>
+        <p class="health-text">{{ _(s.subline) }}</p>
         {% if s.confidence_level != 'high' and s.overall_level != 'UNDETERMINED' %}
-        <p class="health-caution"><strong>{{ s.confidence_label }}.</strong> {{ s.confidence_note }}</p>
+        <p class="health-caution"><strong>{{ _(s.confidence_label) }}{{ _(".") }}</strong> {{ _(s.confidence_note) }}</p>
         {% endif %}
     </div>
 </section>
@@ -57,29 +66,29 @@
 <div class="results-grid">
     <section class="surface results-map-card" id="map-card" aria-labelledby="map-title">
         <div class="surface-header">
-            <h2 class="surface-title" id="map-title">Field map</h2>
+            <h2 class="surface-title" id="map-title">{{ _('Field map') }}</h2>
             <button type="button" class="btn btn-ghost btn-sm" id="map-options-btn" aria-expanded="false" aria-controls="map-options" onclick="toggleMapOptions()">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>
-                Map options
+                {{ _('Map options') }}
             </button>
         </div>
         <div class="map-options" id="map-options" hidden>
-            <div class="segmented" role="group" aria-label="What the colours show">
-                <button type="button" class="seg-btn active" id="btn-overall" onclick="showLayer('overall')">Overall</button>
-                <button type="button" class="seg-btn" id="btn-ndvi" onclick="showLayer('ndvi')">Greenness</button>
-                <button type="button" class="seg-btn" id="btn-ndwi" onclick="showLayer('ndwi')">Leaf moisture</button>
-                <button type="button" class="seg-btn" id="btn-boundary" onclick="showLayer('boundary')">No colours</button>
+            <div class="segmented" role="group" aria-label="{{ _('What the colours show') }}">
+                <button type="button" class="seg-btn active" id="btn-overall" onclick="showLayer('overall')">{{ _('Overall') }}</button>
+                <button type="button" class="seg-btn" id="btn-ndvi" onclick="showLayer('ndvi')">{{ _('Greenness') }}</button>
+                <button type="button" class="seg-btn" id="btn-ndwi" onclick="showLayer('ndwi')">{{ _('Leaf moisture') }}</button>
+                <button type="button" class="seg-btn" id="btn-boundary" onclick="showLayer('boundary')">{{ _('No colours') }}</button>
             </div>
-            <div class="segmented" id="res-base-group" role="group" aria-label="Background">
-                <button type="button" class="seg-btn active" id="res-sat" onclick="setResBase('sat')">Satellite</button>
-                <button type="button" class="seg-btn" id="res-osm" onclick="setResBase('osm')">Street</button>
+            <div class="segmented" id="res-base-group" role="group" aria-label="{{ _('Background') }}">
+                <button type="button" class="seg-btn active" id="res-sat" onclick="setResBase('sat')">{{ _('Satellite') }}</button>
+                <button type="button" class="seg-btn" id="res-osm" onclick="setResBase('osm')">{{ _('Street') }}</button>
             </div>
-            <div class="segmented" role="group" aria-label="View">
-                <button type="button" class="seg-btn active" id="res-view-2d" onclick="setResViewMode('2d')">Flat</button>
+            <div class="segmented" role="group" aria-label="{{ _('View') }}">
+                <button type="button" class="seg-btn active" id="res-view-2d" onclick="setResViewMode('2d')">2D</button>
                 <button type="button" class="seg-btn" id="res-view-3d" onclick="setResViewMode('3d')">3D</button>
             </div>
             <label class="map-opacity">
-                <span>Colour strength</span>
+                <span>{{ _('Colour strength') }}</span>
                 <input type="range" min="20" max="90" value="62" id="opacity-slider" oninput="updateOpacity(this.value)">
             </label>
         </div>
@@ -87,16 +96,16 @@
         <div id="results-map-2d-wrap"><div id="results-map"></div></div>
         <div class="map-3d-frame" id="results-map-3d-wrap">
             <div id="results-map-3d" class="map-3d-canvas"></div>
-            <div class="map-3d-hint">Right-drag or Ctrl+drag to tilt and turn</div>
+            <div class="map-3d-hint">{{ _('Right-drag or Ctrl+drag to tilt and turn') }}</div>
             <div class="map-3d-actions">
-                <button type="button" class="map-3d-btn" onclick="resetRes3D()">Reset view</button>
-                <button type="button" class="map-3d-btn" onclick="toggleRes3DPitch()">Top / Tilt</button>
+                <button type="button" class="map-3d-btn" onclick="resetRes3D()">{{ _('Reset view') }}</button>
+                <button type="button" class="map-3d-btn" onclick="toggleRes3DPitch()">{{ _('Top / Tilt') }}</button>
             </div>
         </div>
 
         <div class="legend-items results-legend">
             {% for key, label in (('NO_STRESS', 'Healthy'), ('LOW', 'Keep an eye on it'), ('MODERATE', 'Check soon'), ('HIGH', 'Check first'), ('UNDETERMINED', 'No clear view')) %}
-            <span class="legend-item"><span class="legend-swatch swatch-{{ key }}"></span>{{ label }}</span>
+            <span class="legend-item"><span class="legend-swatch swatch-{{ key }}"></span>{{ _(label) }}</span>
             {% endfor %}
         </div>
     </section>
@@ -104,9 +113,9 @@
     <div>
         <section class="surface" aria-labelledby="todo-title">
             <div class="surface-body">
-                <h2 class="surface-title" id="todo-title">What to do</h2>
+                <h2 class="surface-title" id="todo-title">{{ _('What to do') }}</h2>
                 <ul class="todo-list">
-                    {% for step in s.next_steps %}<li>{{ step }}</li>{% endfor %}
+                    {% for step in s.next_steps %}<li>{{ _(step) }}</li>{% endfor %}
                 </ul>
             </div>
         </section>
@@ -115,21 +124,21 @@
         {% set more = s.flagged_total - (s.priority_zones | length) %}
         <section class="surface" aria-labelledby="spots-title">
             <div class="surface-body">
-                <h2 class="surface-title" id="spots-title">Where to look</h2>
+                <h2 class="surface-title" id="spots-title">{{ _('Where to look') }}</h2>
                 <div class="spot-list">
                     {% for pz in s.priority_zones %}
                     <button type="button" class="spot" onclick="focusZone('{{ pz.code }}', true)">
                         <span class="spot-num swatch-{{ pz.severity }}">{{ loop.index }}</span>
                         <span class="spot-text">
-                            <strong>{{ pz.where or 'Zone ' ~ pz.code }}</strong>
-                            <span>{{ pz.reason }}</span>
+                            <strong>{{ _(pz.where) if pz.where else _('Zone {zone}', zone=pz.code) }}</strong>
+                            <span>{{ _(pz.reason) }}</span>
                         </span>
-                        <span class="spot-action">{{ action_names[pz.severity] }}</span>
+                        <span class="spot-action">{{ _(action_names[pz.severity]) }}</span>
                     </button>
                     {% endfor %}
                 </div>
                 {% if more > 0 %}
-                <p class="spot-more">{{ more }} more weak spot{{ 's are' if more > 1 else ' is' }} coloured on the map.</p>
+                <p class="spot-more">{{ _('{n} more weak spots are coloured on the map.', n=more) if more > 1 else _('1 more weak spot is coloured on the map.') }}</p>
                 {% endif %}
             </div>
         </section>
@@ -137,27 +146,54 @@
     </div>
 </div>
 
-<p class="results-note">This is a guide from satellite pictures. Always check the field yourself before you water, spray or fertilise.</p>
+<p class="results-note">{{ _('This is a guide from satellite pictures. Always check the field yourself before you water, spray or fertilise.') }}</p>
+
+{% if can_visit %}
+<section class="surface" id="visit" aria-labelledby="visit-title">
+    <div class="surface-header"><h2 class="surface-title" id="visit-title">{{ _('Been to the field?') }}</h2><a class="btn btn-ghost btn-sm" href="/accuracy">{{ _('All visits') }}</a></div>
+    <form class="surface-body" method="post" action="/analysis/{{ farm.id }}/visits" style="max-width:640px;">
+        <p class="surface-caption" style="margin-bottom:0.9rem;">{{ _('Tell us what you found at one spot. This shows how often the app is right. Report healthy spots too.') }}</p>
+        <input type="hidden" name="obs_id" value="{{ observation.id }}">
+        <div class="form-grid-2">
+            <div class="form-group"><label class="form-label" for="visit-zone">{{ _('Which spot?') }}</label>
+                <select class="form-select" id="visit-zone" name="zone_code" required>
+                    {% if s.priority_zones %}<optgroup label="{{ _('Weak spots') }}">{% for z in s.priority_zones %}<option value="{{ z.code }}">{{ loop.index }}. {{ _(z.where or 'Zone') }} ({{ z.code }})</option>{% endfor %}</optgroup>{% endif %}
+                    {% set listed = s.priority_zones | map(attribute='code') | list %}
+                    <optgroup label="{{ _('Other zones') }}">{% for zd in zone_data if zd.zone.code in visible and zd.zone.code not in listed %}<option value="{{ zd.zone.code }}">{{ _('Zone {zone}', zone=zd.zone.code) }}</option>{% endfor %}</optgroup>
+                </select></div>
+            <div class="form-group"><label class="form-label" for="visit-day">{{ _('When?') }}</label>
+                <input class="form-input" type="date" id="visit-day" name="visited_on" value="{{ today }}" min="{{ acquisition.acquisition_date.date() }}" max="{{ today }}" required></div>
+            <div class="form-group"><label class="form-label" for="visit-seen">{{ _('How did the plants look?') }}</label>
+                <select class="form-select" id="visit-seen" name="seen" required><option value="">{{ _('Choose…') }}</option><option value="healthy">{{ _('Healthy') }}</option><option value="weak">{{ _('Weak, dry or damaged') }}</option></select></div>
+            <div class="form-group" id="visit-cause-box" hidden><label class="form-label" for="visit-cause">{{ _('Why, if you know') }}</label>
+                <select class="form-select" id="visit-cause" name="cause"><option value="">{{ _('Not sure') }}</option>{% for key, name in causes.items() %}<option value="{{ key }}">{{ _(name) }}</option>{% endfor %}</select></div>
+        </div>
+        <div class="form-group"><label class="form-label" for="visit-note">{{ _('Note (optional)') }}</label><input class="form-input" id="visit-note" name="note" maxlength="300"></div>
+        <button class="btn btn-primary">{{ _('Save visit') }}</button>
+    </form>
+    <script>document.getElementById('visit-seen').addEventListener('change', e => { document.getElementById('visit-cause-box').hidden = e.target.value !== 'weak'; });</script>
+</section>
+{% endif %}
 
 <details class="surface details" id="full-details">
     <summary>
         <span>
-            <span class="surface-title">Full details</span>
-            <span class="surface-caption">Measurements, possible reasons and satellite information</span>
+            <span class="surface-title">{{ _('Full details') }}</span>
+            <span class="surface-caption">{{ _('Measurements, possible reasons and satellite information') }}</span>
         </span>
         <svg class="details-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
     </summary>
 
     <div class="details-section">
-        <h3>Field averages</h3>
+        <h3>{{ _('Field averages') }}</h3>
         <div class="averages">
             <div class="plain-metric">
-                <div class="plain-metric-head"><span>Plant greenness (NDVI)</span><span class="mono">{{ '%.2f' % s.avg_ndvi if s.avg_ndvi is not none else '—' }}</span></div>
-                <div class="plain-metric-desc">{{ s.ndvi_plain }}</div>
+                <div class="plain-metric-head"><span>{{ _('Plant greenness (NDVI)') }}</span><span class="mono">{{ '%.2f' % s.avg_ndvi if s.avg_ndvi is not none else '—' }}</span></div>
+                <div class="plain-metric-desc">{{ _(s.ndvi_plain) }}</div>
             </div>
             <div class="plain-metric">
-                <div class="plain-metric-head"><span>Leaf moisture (NDWI)</span><span class="mono">{{ '%.2f' % s.avg_ndwi if s.avg_ndwi is not none else '—' }}</span></div>
-                <div class="plain-metric-desc">{{ s.ndwi_plain }}</div>
+                <div class="plain-metric-head"><span>{{ _('Leaf moisture (NDWI)') }}</span><span class="mono">{{ '%.2f' % s.avg_ndwi if s.avg_ndwi is not none else '—' }}</span></div>
+                <div class="plain-metric-desc">{{ _(s.ndwi_plain) }}</div>
             </div>
         </div>
         <div class="summary-meter" aria-hidden="true">
@@ -167,50 +203,50 @@
             <div class="meter-seg swatch-UNDETERMINED" style="width:{{ s.bars.undet_pct }}%;"></div>
         </div>
         <p class="meter-text">
-            {{ s.total_zones }} zones:
-            {% for key in ('NO_STRESS', 'LOW', 'MODERATE', 'HIGH', 'UNDETERMINED') %}<strong>{{ s.counts[key] }}</strong> {{ level_names[key] | lower }}{% if key in ('LOW', 'MODERATE', 'HIGH') %} stress{% endif %}{% if not loop.last %} · {% endif %}{% endfor %}
+            {{ _('{n} zones:', n=s.total_zones) }}
+            {% for key, name in (('NO_STRESS', 'healthy'), ('LOW', 'low stress'), ('MODERATE', 'moderate stress'), ('HIGH', 'high stress'), ('UNDETERMINED', 'no clear view')) %}<strong>{{ s.counts[key] }}</strong> {{ _(name) }}{% if not loop.last %} · {% endif %}{% endfor %}
         </p>
     </div>
 
     <div class="details-section">
-        <h3>Possible reasons</h3>
-        <p class="details-hint">These are guesses from the readings, not a diagnosis.</p>
+        <h3>{{ _('Possible reasons') }}</h3>
+        <p class="details-hint">{{ _('These are guesses from the readings, not a diagnosis.') }}</p>
         <ul class="summary-list">
-            {% for cause in s.possible_causes %}<li>{{ cause }}</li>{% endfor %}
+            {% for cause in s.possible_causes %}<li>{{ _(cause) }}</li>{% endfor %}
         </ul>
     </div>
 
     <div class="details-section">
-        <h3>Satellite information</h3>
+        <h3>{{ _('Satellite information') }}</h3>
         <dl class="facts">
-            <div><dt>Picture taken</dt><dd>{{ acquisition.acquisition_date.strftime('%Y-%m-%d') if acquisition and acquisition.acquisition_date else '—' }}</dd></div>
-            <div><dt>Cloud cover</dt><dd>{{ '%.1f%%' % acquisition.cloud_cover if acquisition and acquisition.cloud_cover is not none else '—' }}</dd></div>
-            <div><dt>Valid pixels</dt><dd>{{ '%.1f%%' % (observation.valid_pixel_ratio * 100) if observation.valid_pixel_ratio is not none else '—' }}</dd></div>
-            <div><dt>NDVI anomalies</dt><dd>{{ ndvi_anomalous }}</dd></div>
-            <div><dt>NDWI anomalies</dt><dd>{{ ndwi_anomalous }}</dd></div>
-            <div><dt>Source</dt><dd>Sentinel-2 L2A, 10 m</dd></div>
-            <div class="facts-wide"><dt>Scene</dt><dd>{{ acquisition.scene_id if acquisition else '—' }}</dd></div>
+            <div><dt>{{ _('Picture taken') }}</dt><dd>{{ acquisition.acquisition_date.strftime('%Y-%m-%d') if acquisition and acquisition.acquisition_date else '—' }}</dd></div>
+            <div><dt>{{ _('Cloud cover (whole 110 km scene)') }}</dt><dd>{{ '%.1f%%' % acquisition.cloud_cover if acquisition and acquisition.cloud_cover is not none else '—' }}</dd></div>
+            <div><dt>{{ _('Valid pixels') }}</dt><dd>{{ '%.1f%%' % (observation.valid_pixel_ratio * 100) if observation.valid_pixel_ratio is not none else '—' }}</dd></div>
+            <div><dt>{{ _('NDVI anomalies') }}</dt><dd>{{ ndvi_anomalous }}</dd></div>
+            <div><dt>{{ _('NDWI anomalies') }}</dt><dd>{{ ndwi_anomalous }}</dd></div>
+            <div><dt>{{ _('Source') }}</dt><dd>{{ _('Sentinel-2 L2A, 10 m') }}</dd></div>
+            <div class="facts-wide"><dt>{{ _('Scene') }}</dt><dd>{{ acquisition.scene_id if acquisition else '—' }}</dd></div>
         </dl>
     </div>
 
     <div class="details-section">
         <div class="details-tools">
             <div>
-                <h3>Every zone</h3>
-                <p class="details-hint">The field is split into 100 m squares. Choose a row to see its readings.</p>
+                <h3>{{ _('Every zone') }}</h3>
+                <p class="details-hint">{{ _('The field is split into 100 m squares. Choose a row to see its readings.') }}</p>
             </div>
             <div class="header-actions">
                 <div class="segmented">
-                    <button type="button" class="seg-btn active" id="flt-all" onclick="filterZones('all')">All ({{ zone_data | length }})</button>
-                    <button type="button" class="seg-btn" id="flt-anom" onclick="filterZones('anomalous')">Weak only</button>
+                    <button type="button" class="seg-btn active" id="flt-all" onclick="filterZones('all')">{{ _('All') }} ({{ zone_data | length }})</button>
+                    <button type="button" class="seg-btn" id="flt-anom" onclick="filterZones('anomalous')">{{ _('Weak only') }}</button>
                 </div>
                 <div class="search-wrap">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-                    <input type="text" class="search-input" id="zone-search" placeholder="Search zone…" aria-label="Search zone code">
+                    <input type="text" class="search-input" id="zone-search" placeholder="{{ _('Search zone…') }}" aria-label="{{ _('Search zone code') }}">
                 </div>
                 <button type="button" class="btn btn-secondary btn-sm" onclick="exportCSV()">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
-                    Export CSV
+                    {{ _('Export CSV') }}
                 </button>
             </div>
         </div>
@@ -219,7 +255,7 @@
             <div class="table-wrap zone-scroll">
                 <table class="data-table" id="zone-table">
                     <thead>
-                        <tr><th>Zone</th><th>Area (ha)</th><th>NDVI</th><th>Greenness stress</th><th>NDWI</th><th>Moisture stress</th></tr>
+                        <tr><th>{{ _('Zone') }}</th><th>{{ _('Area') }}</th><th>NDVI</th><th>{{ _('Greenness stress') }}</th><th>NDWI</th><th>{{ _('Moisture stress') }}</th></tr>
                     </thead>
                     <tbody>
                         {% for zd in zone_data %}
@@ -228,11 +264,11 @@
                         {% set w_sev = zd.ndwi_stress.severity if zd.ndwi_stress else 'UNDETERMINED' %}
                         <tr class="clickable-row zone-row" data-code="{{ zd.zone.code }}" data-anomalous="{{ 'true' if is_any_anom else 'false' }}">
                             <td><button type="button" class="zone-link">{{ zd.zone.code }}</button></td>
-                            <td class="mono">{{ '%.2f' % zd.zone.area_ha }}</td>
+                            <td class="mono" dir="auto">{{ zd.zone.area_ha | area(user, 2) }}</td>
                             <td class="mono">{{ '%.3f' % zd.ndvi.mean if zd.ndvi and zd.ndvi.mean is not none else '—' }}</td>
-                            <td><span class="severity-badge severity-{{ n_sev }}">{{ level_names[n_sev] }}</span></td>
+                            <td><span class="severity-badge severity-{{ n_sev }}">{{ _(level_names[n_sev]) }}</span></td>
                             <td class="mono">{{ '%.3f' % zd.ndwi.mean if zd.ndwi and zd.ndwi.mean is not none else '—' }}</td>
-                            <td><span class="severity-badge severity-{{ w_sev }}">{{ level_names[w_sev] }}</span></td>
+                            <td><span class="severity-badge severity-{{ w_sev }}">{{ _(level_names[w_sev]) }}</span></td>
                         </tr>
                         {% endfor %}
                     </tbody>
@@ -242,17 +278,17 @@
             <aside class="zone-panel" id="zone-inspector">
                 <div class="zone-panel-head">
                     <div><strong id="ins-code">—</strong><span id="ins-area">—</span></div>
-                    <button type="button" class="btn btn-secondary btn-sm" onclick="showSelectedOnMap()">Show on map</button>
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="showSelectedOnMap()">{{ _('Show on map') }}</button>
                 </div>
                 {% for key, title in (('ndvi', 'Plant greenness (NDVI)'), ('ndwi', 'Leaf moisture (NDWI)')) %}
                 <div class="zone-reading">
-                    <div class="zone-reading-head"><span>{{ title }}</span><span class="severity-badge" id="ins-{{ key }}-sev">—</span></div>
+                    <div class="zone-reading-head"><span>{{ _(title) }}</span><span class="severity-badge" id="ins-{{ key }}-sev">—</span></div>
                     <p id="ins-{{ key }}-plain">—</p>
-                    <div class="telemetry-kv"><span>Mean / median</span><span id="ins-{{ key }}-mean">—</span></div>
-                    <div class="telemetry-kv"><span>Spread (std)</span><span id="ins-{{ key }}-std">—</span></div>
-                    <div class="telemetry-kv"><span>Lowest to highest</span><span id="ins-{{ key }}-range">—</span></div>
-                    <div class="telemetry-kv"><span>Z-score</span><span id="ins-{{ key }}-z">—</span></div>
-                    <div class="telemetry-kv"><span>Against field median</span><span id="ins-{{ key }}-rel">—</span></div>
+                    <div class="telemetry-kv"><span>{{ _('Mean / median') }}</span><span id="ins-{{ key }}-mean">—</span></div>
+                    <div class="telemetry-kv"><span>{{ _('Spread (std)') }}</span><span id="ins-{{ key }}-std">—</span></div>
+                    <div class="telemetry-kv"><span>{{ _('Lowest to highest') }}</span><span id="ins-{{ key }}-range">—</span></div>
+                    <div class="telemetry-kv"><span>{{ _('Z-score') }}</span><span id="ins-{{ key }}-z">—</span></div>
+                    <div class="telemetry-kv"><span>{{ _('Against field median') }}</span><span id="ins-{{ key }}-rel">—</span></div>
                 </div>
                 {% endfor %}
             </aside>
@@ -260,11 +296,9 @@
     </div>
 
     <div class="details-section">
-        <h3>How stress is worked out</h3>
+        <h3>{{ _('How stress is worked out') }}</h3>
         <p class="details-hint">
-            Rule-based (RULE_BASED_FALLBACK). Each zone is compared with the field median, and with its own past
-            readings once it has at least {{ config_min_samples if config_min_samples is defined else 3 }} of them (z-score).
-            Results are indicative and do not replace a field visit, a soil test or advice from a local agronomist.
+            {{ _('Rule-based (RULE_BASED_FALLBACK). Each zone is compared with the field median, and with its own past readings once it has at least {n} of them (z-score). Results are indicative and do not replace a field visit, a soil test or advice from a local agronomist.', n=config_min_samples if config_min_samples is defined else 3) }}
         </p>
     </div>
 </details>
@@ -305,6 +339,8 @@ const boundaryLayer = L.geoJSON(boundary, {
     style: { color: '#FFFFFF', weight: 2.5, fillOpacity: 0 }
 }).addTo(map);
 
+if (PREFS.base === 'osm') setResBase('osm');
+
 let activeMode = 'overall';
 let currentOpacity = 0.62;
 let selectedCode = null;
@@ -340,18 +376,18 @@ function zoneStyle(zd) {
 
 function updateInspector(zd) {
     selectedCode = zd.zone.code;
-    $('ins-code').textContent = 'Zone ' + zd.zone.code;
-    $('ins-area').textContent = fmt(zd.zone.area_ha, 2) + ' ha';
+    $('ins-code').textContent = t('Zone {zone}', { zone: zd.zone.code });
+    $('ins-area').textContent = Units.area(zd.zone.area_ha, 2);
     ['ndvi', 'ndwi'].forEach(key => {
         const stat = zd[key], stress = zd[key + '_stress'];
         const sev = severityOf(zd, key);
         const put = (field, text) => { $('ins-' + key + '-' + field).textContent = text; };
         $('ins-' + key + '-sev').className = 'severity-badge severity-' + sev;
-        put('sev', levelNames[sev]);
-        put('plain', zd[key + '_plain']);
+        put('sev', t(levelNames[sev]));
+        put('plain', t(zd[key + '_plain']));
         put('mean', stat ? fmt(stat.mean, 4) + ' / ' + fmt(stat.median, 4) : '—');
         put('std', stat ? fmt(stat.std, 4) : '—');
-        put('range', stat && stat.min !== null ? fmt(stat.min, 2) + ' to ' + fmt(stat.max, 2) : '—');
+        put('range', stat && stat.min !== null ? t('{n} to {n2}', { n: fmt(stat.min, 2), n2: fmt(stat.max, 2) }) : '—');
         put('z', stress ? fmt(stress.z_score, 2) : '—');
         put('rel', stress && stress.relative_deviation !== null ? (stress.relative_deviation * 100).toFixed(1) + '%' : '—');
     });
@@ -362,12 +398,12 @@ function makePopup(zd) {
     const n = spots.findIndex(s => s.code === zd.zone.code);
     const word = (key, weak) => {
         const level = severityOf(zd, key);
-        return level === 'UNDETERMINED' ? 'No clear view' : level === 'NO_STRESS' ? 'Normal' : weak;
+        return t(level === 'UNDETERMINED' ? 'No clear view' : level === 'NO_STRESS' ? 'Normal' : weak);
     };
-    return '<div class="zone-popup"><strong>' + (n >= 0 ? 'Spot ' + (n + 1) + ' · ' : '') + actionNames[severityOf(zd, 'overall')] + '</strong>' +
-        '<div>Greenness: ' + word('ndvi', 'Lower than expected') + '</div>' +
-        '<div>Leaf moisture: ' + word('ndwi', 'Drier than expected') + '</div>' +
-        '<button type="button" onclick="openDetails(\'' + zd.zone.code + '\')">See the numbers</button></div>';
+    return '<div class="zone-popup"><strong>' + (n >= 0 ? t('Spot {n}', { n: n + 1 }) + ' · ' : '') + t(actionNames[severityOf(zd, 'overall')]) + '</strong>' +
+        '<div>' + t('Greenness') + ': ' + word('ndvi', 'Lower than expected') + '</div>' +
+        '<div>' + t('Leaf moisture') + ': ' + word('ndwi', 'Drier than expected') + '</div>' +
+        '<button type="button" onclick="openDetails(\'' + zd.zone.code + '\')">' + t('See the numbers') + '</button></div>';
 }
 
 zoneData.forEach(zd => {
@@ -382,7 +418,7 @@ boundaryLayer.bringToFront();
 
 spots.forEach((spot, i) => {
     L.marker(zonePolys[spot.code].getBounds().getCenter(), {
-        title: 'Spot ' + (i + 1),
+        title: t('Spot {n}', { n: i + 1 }),
         icon: L.divIcon({ className: 'spot-pin swatch-' + spot.severity, html: String(i + 1), iconSize: [26, 26] })
     }).on('click', () => focusZone(spot.code)).addTo(map);
 });

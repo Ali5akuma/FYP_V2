@@ -1,6 +1,6 @@
 import datetime
 from sqlalchemy import (
-    Column, Integer, String, Float, DateTime, Text, Boolean, ForeignKey, Enum,
+    Column, Date, Integer, String, Float, DateTime, Text, Boolean, ForeignKey, Enum, UniqueConstraint,
 )
 from sqlalchemy.orm import relationship
 from app.database import Base
@@ -15,6 +15,36 @@ class User(Base):
     hashed_password = Column(String(255), nullable=False)
     created_at = Column(DateTime, default=datetime.datetime.utcnow)
     farms = relationship("Farm", back_populates="owner")
+    settings = relationship("UserSettings", cascade="all, delete-orphan", uselist=False)
+
+    @property
+    def prefs(self):
+        """Saved settings, or the defaults for someone who never changed any."""
+        return self.settings or UserSettings(**UserSettings.DEFAULTS)
+
+    @property
+    def display_name(self):
+        return self.prefs.full_name or self.username
+
+
+class UserSettings(Base):
+    """Kept apart from users, so adding it needs no change to existing tables."""
+    __tablename__ = "user_settings"
+    DEFAULTS = dict(full_name="", temp_unit="C", area_unit="ha", time_format="24", alerts_on=True, alert_level="normal",
+                    map_base="sat", home_province="", usual_crop="", session_version=0, language="")
+    user_id = Column(Integer, ForeignKey("users.id"), primary_key=True)
+    full_name = Column(String(80), nullable=False)
+    temp_unit = Column(String(1), nullable=False)  # C or F
+    area_unit = Column(String(10), nullable=False)  # ha, acre or kanal
+    time_format = Column(String(2), nullable=False, server_default="24")  # 24 or 12
+    alerts_on = Column(Boolean, nullable=False)
+    alert_level = Column(String(10), nullable=False)  # early, normal or serious
+    alerts_from = Column(DateTime, nullable=True)  # only stress found after this is e-mailed
+    map_base = Column(String(5), nullable=False)  # sat or osm
+    home_province = Column(String(40), nullable=False)
+    usual_crop = Column(String(20), nullable=False)
+    session_version = Column(Integer, nullable=False)  # raised to sign out every other device
+    language = Column(String(5), nullable=False, server_default="")  # a key of i18n.LANGUAGES, empty until chosen
 
 
 class Farm(Base):
@@ -31,6 +61,8 @@ class Farm(Base):
     zones = relationship("Zone", back_populates="farm", cascade="all, delete-orphan")
     acquisitions = relationship("Acquisition", back_populates="farm", cascade="all, delete-orphan")
     observations = relationship("Observation", back_populates="farm", cascade="all, delete-orphan")
+    images = relationship("FieldImage", cascade="all, delete-orphan", order_by="FieldImage.image_date.desc()")
+    schedule = relationship("FieldSchedule", cascade="all, delete-orphan", uselist=False)
 
 
 class LandCheck(Base):
@@ -50,6 +82,76 @@ class PlaceLookup(Base):
     position = Column(String(30), primary_key=True)
     place_json = Column(Text, nullable=False)
     created_at = Column(DateTime, default=datetime.datetime.utcnow)
+
+
+class FieldImage(Base):
+    """What happened to one field on one satellite picture date. The unique key prevents duplicates.
+
+    status: RUNNING, DONE, SKIPPED (see reason), FAILED (tried again at next_try_at) or GAVE_UP.
+    """
+    __tablename__ = "field_images"
+    __table_args__ = (UniqueConstraint("farm_id", "image_date"),)
+    id = Column(Integer, primary_key=True)
+    farm_id = Column(Integer, ForeignKey("farms.id"), nullable=False)
+    image_date = Column(Date, nullable=False)
+    status = Column(String(20), nullable=False)
+    reason = Column(Text, nullable=True)
+    source = Column(String(20), nullable=False)  # backfill, daily or manual
+    scene_ids = Column(Text, nullable=False, default="")  # pictures considered for this date
+    clear_ratio = Column(Float, nullable=True)
+    stressed_share = Column(Float, nullable=True)
+    attempts = Column(Integer, nullable=False, default=0)
+    next_try_at = Column(DateTime, nullable=True)
+    observation_id = Column(Integer, ForeignKey("observations.id"), nullable=True)
+    observation = relationship("Observation")
+    updated_at = Column(DateTime, default=datetime.datetime.utcnow, onupdate=datetime.datetime.utcnow)
+
+
+class FieldSchedule(Base):
+    """Progress of the automatic checks for one field."""
+    __tablename__ = "field_schedules"
+    farm_id = Column(Integer, ForeignKey("farms.id"), primary_key=True)
+    backfilled_at = Column(DateTime, nullable=True)
+    last_checked_at = Column(DateTime, nullable=True)
+    on_hold = Column(Boolean, nullable=False, default=False)  # the boundary does not look like a field
+    last_error = Column(Text, nullable=True)
+    attempts = Column(Integer, nullable=False, default=0)
+    next_try_at = Column(DateTime, nullable=True)
+
+
+class Alert(Base):
+    """One stress e-mail. status: PENDING, SENT, FAILED or EXPIRED."""
+    __tablename__ = "alerts"
+    __table_args__ = (UniqueConstraint("farm_id", "image_date"),)
+    id = Column(Integer, primary_key=True)
+    farm_id = Column(Integer, ForeignKey("farms.id"), nullable=False)
+    image_date = Column(Date, nullable=False)
+    kind = Column(String(10), nullable=False)  # NEW or WORSE
+    stressed_share = Column(Float, nullable=False)
+    status = Column(String(20), nullable=False, default="PENDING")
+    error = Column(Text, nullable=True)
+    attempts = Column(Integer, nullable=False, default=0)
+    next_try_at = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, default=datetime.datetime.utcnow)
+    sent_at = Column(DateTime, nullable=True)
+    farm = relationship("Farm")
+
+
+class FieldVisit(Base):
+    """What the farmer found at a spot, next to what the app had said about it."""
+    __tablename__ = "field_visits"
+    __table_args__ = (UniqueConstraint("farm_id", "image_date", "zone_code"),)
+    id = Column(Integer, primary_key=True)
+    farm_id = Column(Integer, ForeignKey("farms.id"), nullable=False)
+    image_date = Column(Date, nullable=False)
+    zone_code = Column(String(10), nullable=False)
+    predicted = Column(String(20), nullable=False)  # the app's level at the time of the report
+    seen = Column(String(10), nullable=False)  # healthy or weak
+    cause = Column(String(20), nullable=False, default="")
+    note = Column(String(300), nullable=False, default="")
+    visited_on = Column(Date, nullable=False)
+    created_at = Column(DateTime, default=datetime.datetime.utcnow)
+    farm = relationship("Farm")
 
 
 class Zone(Base):

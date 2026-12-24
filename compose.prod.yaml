@@ -11,6 +11,14 @@ services:
       RASTER_DIR: /srv/data/rasters
       OPENBLAS_NUM_THREADS: "1"
       GDAL_CACHEMAX: "32"
+      # Alert e-mails; set these in .env. Without them alerts are recorded but not sent.
+      SMTP_HOST: ${SMTP_HOST:-smtp.gmail.com}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+      PUBLIC_URL: ${PUBLIC_URL:-}
+      AUTO_ANALYSIS_ENABLED: ${AUTO_ANALYSIS_ENABLED:-true}
     ports:
       # Loopback only: Nginx on the host is the sole public entry point.
       - "127.0.0.1:18080:8000"

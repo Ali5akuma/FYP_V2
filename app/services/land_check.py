@@ -59,16 +59,18 @@ def get_check(db: Session, farm: Farm):
     saved = saved_check(db, farm)
     if saved or not settings.LAND_CHECK_ENABLED:
         return saved
-    farm_id = farm.id
+    farm_id, boundary, crop_type = farm.id, farm.boundary_geojson, farm.crop_type
     with _lock:
         db.expire_all()
         saved = db.get(LandCheck, farm_id)
         if saved:
             return saved
         try:
-            result = assess(json.loads(farm.boundary_geojson), farm.crop_type)
+            result = assess(json.loads(boundary), crop_type)
         except LandCheckUnavailable:
             return None
+        if not db.query(Farm.id).filter_by(id=farm_id, boundary_geojson=boundary).first():
+            return None  # the field was deleted meanwhile
         saved = LandCheck(farm_id=farm_id, verdict=result["verdict"], crop_share=result["crop_share"],
                           detail_json=json.dumps(result), confirmed=False)
         db.add(saved)

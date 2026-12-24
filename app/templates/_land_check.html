@@ -8,28 +8,28 @@
         </svg>
     </span>
     <div class="land-body">
-        {% if stopped and land.blocked %}<div class="land-stopped">The analysis was not run.</div>{% endif %}
-        <h2 class="land-title">{{ land.title }}</h2>
-        <p>{{ land.text }}</p>
+        {% if stopped and land.blocked %}<div class="land-stopped">{{ _('The analysis was not run.') }}</div>{% endif %}
+        <h2 class="land-title">{{ _(land.title) }}</h2>
+        <p>{{ _(land.text) }}</p>
         {% if land.cover and land.level != 'farmland' %}
-        <p class="land-cover"><strong>What the maps show:</strong>
-            {% for c in land.cover %}{{ c.name }} {{ c.percent }}%{% if not loop.last %} · {% endif %}{% endfor %}</p>
+        <p class="land-cover"><strong>{{ _('What the maps show:') }}</strong>
+            {% for c in land.cover %}{{ _(c.name) }} {{ c.percent }}%{% if not loop.last %} · {% endif %}{% endfor %}</p>
         {% endif %}
         {% if land.blocked and not on_results %}
-        <p>The analysis is on hold until you choose:</p>
+        <p>{{ _('The analysis is on hold until you choose:') }}</p>
         <div class="land-actions">
-            <a href="/farms/add" class="btn btn-primary btn-sm">Draw a different field</a>
+            <a href="/farms/add" class="btn btn-primary btn-sm">{{ _('Draw a different field') }}</a>
             <form method="post" action="/analysis/{{ farm.id }}/run">
                 <input type="hidden" name="confirm_field" value="true">
-                <button type="submit" class="btn btn-secondary btn-sm" onclick="startAnalysis(this)">This is my crop field, analyse anyway</button>
+                <button type="submit" class="btn btn-secondary btn-sm" onclick="startAnalysis(this)">{{ _('This is my crop field, analyse anyway') }}</button>
             </form>
         </div>
         {% endif %}
         {% if land.years %}
-        <details class="land-source"><summary>About this check</summary>Land type only: this cannot tell which crop is growing. Maps from {{ land.years | join(' and ') }}:
-            <a href="https://esa-worldcover.org/" target="_blank" rel="noopener">© ESA WorldCover project</a> (contains modified Copernicus Sentinel data),
-            <a href="https://www.impactobservatory.com/" target="_blank" rel="noopener">Impact Observatory, Esri, Microsoft</a>,
-            <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, summarised.</details>
+        <details class="land-source"><summary>{{ _('About this check') }}</summary>{{ _('Land type only: this cannot tell which crop is growing. Maps from {years}:', years=land.years | join(', ')) }}
+            <a href="https://esa-worldcover.org/" target="_blank" rel="noopener">{{ _('© ESA WorldCover project') }}</a> {{ _('(contains modified Copernicus Sentinel data),') }}
+            <a href="https://www.impactobservatory.com/" target="_blank" rel="noopener">{{ _('Impact Observatory, Esri, Microsoft') }}</a>,
+            <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>{{ _(', summarised.') }}</details>
         {% endif %}
     </div>
 </section>

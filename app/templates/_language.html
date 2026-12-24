@@ -1,0 +1,4 @@
+<form method="post" action="/language" class="language-switch">
+    <input type="hidden" name="back" value="{{ request.url.path }}">
+    {% for code, name in languages.items() if code != language() %}<button name="language" value="{{ code }}" lang="{{ code }}">{{ name }}</button>{% endfor %}
+</form>

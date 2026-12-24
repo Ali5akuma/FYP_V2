@@ -189,3 +189,35 @@ def test_weather_route(provider):
     provider["reply"] = make_reply()
     r = owner.get(url)
     assert r.status_code == 200 and len(r.json()["days"]) == 15
+
+
+def hourly(values, today):
+    times = [f"{today}T14:00"] + [f"{today}T{h}:00" for h in range(15, 24)]
+    times += [f"{today + timedelta(days=1)}T{h:02d}:00" for h in range(24)]
+    n = len(values)
+    return {"time": times[:n], "relative_humidity_2m": values, "dew_point_2m": [10.0] * n, "temperature_2m": [20.0] * n}
+
+
+@pytest.mark.parametrize("values,level,words", [
+    ([60] * 25, "info", "No very damp"),
+    ([95] * 9 + [60] * 16, "warning", "about 9 of the next 24 hours"),
+    ([60, 20] + [50] * 23, "info", "dry around 15:00 (20%)"),
+])
+def test_humidity(values, level, words):
+    today = date(2026, 6, 10)
+    built = weather._build({**make_reply(today=today), "hourly": hourly(values, today)})["humidity"]
+    assert built["now"] == 55 and built["word"] == "Comfortable" and len(built["hours"]) == 25
+    assert built["note"]["level"] == level and words in built["note"]["text"]
+
+
+def test_humidity_with_missing_values():
+    built = weather._build(make_reply())["humidity"]
+    assert built["hours"] == [] and built["note"] is None
+    today = date(2026, 6, 10)
+    assert weather._build({**make_reply(today=today), "hourly": hourly([60, None, 60], today)})["humidity"]["note"] is None
+
+
+def test_weather_includes_the_sky(provider):
+    data = weather.get_field_weather(SQUARE)["sky"]
+    assert {e["kind"] for e in data["events"]} == {"sunrise", "sunset", "moonrise", "moonset"}
+    assert data["moon_phase"]["name"]

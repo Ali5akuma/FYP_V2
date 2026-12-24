@@ -16,9 +16,30 @@ class Settings(BaseSettings):
 
     STAC_API_URL: str = "https://planetarycomputer.microsoft.com/api/stac/v1"
     SENTINEL_COLLECTION: str = "sentinel-2-l2a"
-    DEFAULT_SEARCH_DAYS: int = 30
-    MAX_SEARCH_DAYS: int = 90
-    MAX_CLOUD_COVER: int = 20
+    DEFAULT_SEARCH_DAYS: int = 30  # how far back the "Check crop health" button looks
+    MIN_CLEAR_RATIO: float = 0.70  # share of the field itself that must be free of cloud
+
+    # Automatic checks, run by a background thread inside the app (app/services/scheduler.py).
+    AUTO_ANALYSIS_ENABLED: bool = True
+    BACKFILL_DAYS: int = 90
+    DAILY_CHECK_HOUR_UTC: int = 3  # 08:00 in Pakistan
+    DAILY_LOOKBACK_DAYS: int = 14  # pictures can be published days after they are taken
+    RETRY_HOURS: tuple = (1, 6, 24)  # waits after a failure; then the picture is given up
+
+    # Alert e-mails. Shares are of the field area under moderate or high stress.
+    ALERT_START_SHARE: float = 0.20
+    ALERT_WORSE_BY: float = 0.20
+    ALERT_CLEAR_SHARE: float = 0.10
+    # Pictures in a row that must show the stress. Thin haze that the cloud map misses can
+    # make one picture look bad. 1 alerts sooner, but with more false alarms.
+    ALERT_CONFIRM_PICTURES: int = 2
+    ALERT_MAX_AGE_DAYS: int = 3  # an alert not sent by then is dropped, not sent late
+    SMTP_HOST: str = "smtp.gmail.com"
+    SMTP_PORT: int = 587
+    SMTP_USER: str = ""  # empty: alerts are recorded but not sent
+    SMTP_PASSWORD: str = ""
+    SMTP_FROM: str = ""  # defaults to SMTP_USER
+    PUBLIC_URL: str = ""  # e.g. https://crop.example.org, for the link in alerts
 
     WEATHER_API_URL: str = "https://api.open-meteo.com/v1/forecast"
     WEATHER_TIMEOUT_SECONDS: float = 8.0

@@ -1,0 +1,83 @@
+{% set level_names = {'NO_STRESS': 'Healthy', 'LOW': 'Keep an eye on it', 'MODERATE': 'Check soon', 'HIGH': 'Check first', 'UNDETERMINED': 'No clear view'} %}
+{% set level_colours = {'NO_STRESS': '#2F8F5B', 'LOW': '#E0AE2B', 'MODERATE': '#DB6B26', 'HIGH': '#C93636', 'UNDETERMINED': '#8F968F'} %}
+{% set taken = image.image_date | day %}
+<!DOCTYPE html>
+<html lang="{{ language() }}" dir="{{ 'rtl' if language() == 'ur' else 'ltr' }}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ farm.name }} — {{ _('crop health') }} {{ image.image_date }}</title>
+    <link rel="icon" type="image/svg+xml" href="{{ asset('logo.svg') }}">
+    {% include "_fonts.html" %}
+    <link rel="stylesheet" href="{{ asset('style.css') }}">
+    <style>
+        body { background: var(--bg-canvas); }
+        .bar { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.6rem; padding: 1rem; }
+        .sheet { max-width: 800px; margin: 0 auto 2rem; padding: 2.4rem; background: #FFFFFF; border: 1px solid var(--border); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        .sheet header { display: flex; align-items: center; gap: 0.8rem; padding-bottom: 1rem; border-bottom: 2px solid var(--accent); }
+        .sheet header span { margin-inline-start: auto; text-align: end; font-size: 0.85rem; color: var(--ink-secondary); }
+        h1 { font-size: 1.7rem; margin-top: 1.3rem; }
+        h2 { font-size: 1.05rem; margin: 1.4rem 0 0.5rem; }
+        .result { margin-top: 1rem; padding: 0.9rem 1.1rem; border-inline-start: 6px solid {{ level_colours[s.overall_level] }}; background: var(--bg-subtle); }
+        .result strong { font-size: 1.15rem; }
+        .two { display: grid; grid-template-columns: 1.25fr 1fr; gap: 1.6rem; }
+        .two > * { min-width: 0; }
+        svg { display: block; width: 100%; height: auto; }
+        .key { display: flex; flex-wrap: wrap; gap: 0.3rem 1rem; margin-top: 0.6rem; font-size: 0.8rem; }
+        .key i { display: inline-block; width: 11px; height: 11px; margin-inline-end: 0.35rem; border-radius: 3px; }
+        ul, ol { padding-inline-start: 1.2rem; font-size: 0.93rem; }
+        li { margin-bottom: 0.4rem; }
+        .small { font-size: 0.8rem; color: var(--ink-secondary); }
+        section { break-inside: avoid; }
+        @media (max-width: 640px) { .sheet { padding: 1.2rem; } .two { grid-template-columns: 1fr; } }
+        @page { size: A4; margin: 14mm; }
+        @media print { body { background: #FFFFFF; } .bar { display: none; } .sheet { max-width: none; margin: 0; padding: 0; border: 0; } .two { grid-template-columns: 1.25fr 1fr; } }
+    </style>
+</head>
+<body>
+{% set message = farm.name ~ ' (' ~ _(farm.crop_type | capitalize) ~ ') — ' ~ _('Satellite picture from {date}', date=taken) ~ '\n' ~ _(s.headline) ~ '\n\n' ~ _('What to do') ~ ': ' ~ _(s.next_steps[0] if s.next_steps else s.subline) ~ '\n\n' ~ _('From Crop Pulse. An estimate from satellite pictures, please check the field.') %}
+<nav class="bar" aria-label="{{ _('Report actions') }}">
+    <a class="btn btn-ghost" href="/analysis/{{ farm.id }}/results?obs_id={{ image.observation_id }}">{{ _('Back to result') }}</a>
+    <button class="btn btn-primary" type="button" onclick="print()">{{ _('Print or save as PDF') }}</button>
+    <a class="btn btn-secondary" href="https://wa.me/?text={{ message | urlencode }}" target="_blank" rel="noopener noreferrer">{{ _('Share on WhatsApp') }}</a>
+</nav>
+<main class="sheet">
+    <header><img src="{{ asset('logo.svg') }}" alt="" width="42" height="42"><div><strong>Crop Pulse</strong><div class="small">{{ _('Crop health report') }}</div></div>
+        <span>{{ user.display_name }}<br>{{ _('Made on {date}', date=made_on | day) }}</span></header>
+    <h1>{{ farm.name }}</h1>
+    <p>{{ _(farm.crop_type | capitalize) }} · {{ farm.area_ha | area(user) }}{% if planted %} · {{ _('Planted {date}', date=planted | day) }}{% endif %} · {{ _('Satellite picture from {date}', date=taken) }}</p>
+    {% if previous_crop %}<p class="small" style="margin-top:0.4rem;"><strong>{{ _('This picture was taken before the planting date, so it shows the previous crop or bare soil.') }}</strong></p>{% endif %}
+    <div class="result"><strong>{{ _(s.headline) }}</strong><div>{{ _(s.subline) }}</div></div>
+    <div class="two">
+        <section><h2>{{ _('Field map') }}</h2>
+            <svg viewBox="-3 -3 {{ drawing.width + 6 }} {{ drawing.height + 6 }}" role="img" aria-label="{{ _('Map of the field, coloured by health') }}">
+                {% for z in zones %}<path d="{{ drawing.zones[z.id].path }}" fill="{{ level_colours[levels.get(z.id, 'UNDETERMINED')] }}" fill-opacity="{{ 0.55 if levels.get(z.id) == 'NO_STRESS' else 0.95 }}" stroke="#FFFFFF" stroke-width="1.5"/>{% endfor %}
+                <path d="{{ drawing.outline }}" fill="none" stroke="#17211B" stroke-width="2"/>
+                {% for p in s.priority_zones %}{% for z in zones if z.code == p.code %}
+                <circle cx="{{ drawing.zones[z.id].x }}" cy="{{ drawing.zones[z.id].y }}" r="12" fill="#17211B"/><text x="{{ drawing.zones[z.id].x }}" y="{{ drawing.zones[z.id].y }}" fill="#FFFFFF" font-size="13" font-weight="700" text-anchor="middle" dominant-baseline="central">{{ s.priority_zones.index(p) + 1 }}</text>
+                {% endfor %}{% endfor %}
+            </svg>
+            <div class="key">{% for key, colour in level_colours.items() %}<span><i style="background:{{ colour }}"></i>{{ _(level_names[key]) }}</span>{% endfor %}</div>
+        </section>
+        <div>
+            <section><h2>{{ _('What to do') }}</h2><ul>{% for step in s.next_steps %}<li>{{ _(step) }}</li>{% endfor %}</ul></section>
+            {% if s.priority_zones %}<section><h2>{{ _('Where to look') }}</h2><ol>{% for p in s.priority_zones %}<li><strong>{{ _(p.where) if p.where else _('Zone {zone}', zone=p.code) }}</strong>: {{ _(p.reason) }}{{ _('.') }} {{ _(level_names[p.severity]) }}{{ _('.') }}</li>{% endfor %}</ol></section>{% endif %}
+        </div>
+    </div>
+    {% if points | length > 1 %}
+    {% set days = (points[-1].date | day_number) - (points[0].date | day_number) %}
+    <section><h2>{{ _('Greenness over time') }}</h2>
+        <svg viewBox="0 0 700 170" role="img" aria-label="{{ _('{what} was {value} on {date} and {value2} on {date2}.', what=_('Greenness'), value='%.2f' % points[0].greenness, date=points[0].date, value2='%.2f' % points[-1].greenness, date2=points[-1].date) }}">
+            {% for v in (0, 0.5, 1) %}<line x1="34" x2="650" y1="{{ 140 - v * 125 }}" y2="{{ 140 - v * 125 }}" stroke="#D5DCD6"/><text x="26" y="{{ 144 - v * 125 }}" font-size="11" text-anchor="end" fill="#4A564E">{{ v }}</text>{% endfor %}
+            {% for side in (true, false) %}<polyline fill="none" stroke="#1F6B47" stroke-width="2" points="{% for p in points if p.before_planting == side %}{{ (34 + ((p.date | day_number) - (points[0].date | day_number)) / days * 616) | round(1) }},{{ (140 - ([p.greenness, 0] | max) * 125) | round(1) }} {% endfor %}"/>{% endfor %}
+            {% for p in points %}<circle cx="{{ (34 + ((p.date | day_number) - (points[0].date | day_number)) / days * 616) | round(1) }}" cy="{{ (140 - ([p.greenness, 0] | max) * 125) | round(1) }}" r="4" fill="{{ '#9FB8A9' if p.before_planting else '#1F6B47' }}"/>{% endfor %}
+            <text x="34" y="162" font-size="11" fill="#4A564E">{{ points[0].date }}</text><text x="650" y="162" font-size="11" text-anchor="end" fill="#4A564E">{{ points[-1].date }}</text>
+            <text x="658" y="{{ (144 - ([points[-1].greenness, 0] | max) * 125) | round(1) }}" font-size="13" font-weight="700" fill="#17211B">{{ '%.2f' % points[-1].greenness }}</text>
+        </svg>
+        {% if points | selectattr('before_planting') | list %}<p class="small">{{ _('Pale dots are from before planting.') }}</p>{% endif %}
+    </section>
+    {% endif %}
+    <p class="small" style="margin-top:1.4rem; padding-top:0.8rem; border-top:1px solid var(--border);">{{ _('An automatic estimate from free Sentinel-2 satellite pictures (European Union, Copernicus programme), not a diagnosis. Always check the field yourself before you water, spray or fertilise.') }}</p>
+</main>
+</body>
+</html>

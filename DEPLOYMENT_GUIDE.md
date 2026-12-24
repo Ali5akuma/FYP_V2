@@ -332,6 +332,21 @@ curl -sI "http://$HOST/" | head -5          # expect 301 to https://...
 - After login, the `access_token` cookie must show `HttpOnly`, `Secure` and `SameSite=Lax` (browser dev tools).
 - `sudo ss -ltnp | grep -E ':80|:443|:18080|:8000'` — 80/443 are Nginx; 18080 is bound to 127.0.0.1; 8000 is not on the host.
 
+### 9.1 Automatic checks and alert e-mails
+
+The app container itself runs the backfill and the daily check (03:00 UTC); no cron job is needed. To send alerts, add these lines to `~/croppulse/.env` on the server (deployments never overwrite that file), then run `RELEASE="$(cat .current)" docker compose -f compose.prod.yaml up -d`:
+
+```bash
+SMTP_USER=<gmail address>
+SMTP_PASSWORD=<16-character app password, no spaces>
+PUBLIC_URL=https://<your-domain>
+```
+
+- Follow the work with `docker logs croppulse-app-1 2>&1 | grep app.services`.
+- After the first deployment with this feature, all existing fields are backfilled once, a few minutes per field.
+- Set `AUTO_ANALYSIS_ENABLED=false` in `.env` to pause automatic checks.
+- This release only adds tables, so `scripts/rollback.sh` works without restoring a backup.
+
 ---
 
 ## 10. Persistent storage, backup and recovery
@@ -341,7 +356,7 @@ curl -sI "http://$HOST/" | head -5          # expect 301 to https://...
 The Docker named volume **`croppulse_data`** is mounted at `/srv/data` and contains:
 
 - `croppulse.db` — SQLite database (users, farms, zones, acquisitions, observations, zone stats, stress results).
-- `rasters/<farm_id>/` — downloaded Sentinel-2 band files, `ndvi_latest.tif` and `ndwi_latest.tif`.
+- `rasters/<farm_id>/` — `ndvi_<date>.tif` and `ndwi_<date>.tif` for each analysed picture.
 
 It survives `docker compose down`/`up`, `scripts/deploy.sh` releases, container recreation and server reboots. It is deleted only by `docker compose down -v` or `docker volume rm croppulse_data` — **never run those on real data**. The local development `data/` folder is separate and is not copied to the server.
 

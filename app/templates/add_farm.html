@@ -1,27 +1,28 @@
 {% extends "base.html" %}
-{% block title %}Add Field — Crop Pulse{% endblock %}
+{% block title %}{{ _('Add Field — Crop Pulse') }}{% endblock %}
 {% block head %}
 <link rel="stylesheet" href="https://unpkg.com/leaflet-draw@1.0.4/dist/leaflet.draw.css" />
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" />
+<link rel="stylesheet" href="{{ asset('draw.css') }}">
 {% endblock %}
 {% block content %}
 <div class="page-header">
     <div>
         <div class="breadcrumb">
-            <a href="/">My Fields</a>
+            <a href="/">{{ _('My Fields') }}</a>
             <span class="breadcrumb-sep">/</span>
-            <span>Add field</span>
+            <span>{{ _('Add field') }}</span>
         </div>
-        <h1 class="page-title">Add a field</h1>
-        <p class="page-subtitle">Tell us about the crop, then draw the field on the map. Fields can be 1 to 1,000 hectares.</p>
+        <h1 class="page-title">{{ _('Add a field') }}</h1>
+        <p class="page-subtitle">{{ _('Tell us about the crop, then draw the field on the map. Fields can be {smallest} to {largest}.', smallest=1 | area(user), largest=1000 | area(user, 0)) }}</p>
     </div>
     <div class="header-actions">
-        <a href="/" class="btn btn-secondary">Cancel</a>
+        <a href="/" class="btn btn-secondary">{{ _('Cancel') }}</a>
     </div>
 </div>
 
 {% if error %}
-<div class="alert alert-error">{{ error }}</div>
+<div class="alert alert-error">{{ _(error) }}</div>
 {% endif %}
 
 <form method="post" action="/farms/add" enctype="multipart/form-data" id="farm-form">
@@ -29,28 +30,28 @@
         <div>
             <div class="surface">
                 <div class="surface-header">
-                    <div class="surface-title">1. About the field</div>
+                    <div class="surface-title">{{ _('1. About the field') }}</div>
                 </div>
                 <div class="surface-body">
                     <div class="form-group">
-                        <label class="form-label" for="name">Field name</label>
-                        <input class="form-input" type="text" name="name" id="name" required placeholder="e.g. Canal side field">
+                        <label class="form-label" for="name">{{ _('Field name') }}</label>
+                        <input class="form-input" type="text" name="name" id="name" required placeholder="{{ _('e.g. Canal side field') }}">
                     </div>
                     <div class="form-grid-2">
                         <div class="form-group">
-                            <label class="form-label" for="crop_type">Crop</label>
+                            <label class="form-label" for="crop_type">{{ _('Crop') }}</label>
                             <select class="form-select" name="crop_type" id="crop_type" required>
-                                <option value="">Select crop…</option>
-                                <option value="wheat">Wheat</option>
-                                <option value="rice">Rice</option>
-                                <option value="cotton">Cotton</option>
-                                <option value="sugarcane">Sugarcane</option>
-                                <option value="maize">Maize</option>
-                                <option value="other">Other</option>
+                                <option value="">{{ _('Select crop…') }}</option>
+                                <option value="wheat"{{ ' selected' if user.prefs.usual_crop == 'wheat' }}>{{ _('Wheat') }}</option>
+                                <option value="rice"{{ ' selected' if user.prefs.usual_crop == 'rice' }}>{{ _('Rice') }}</option>
+                                <option value="cotton"{{ ' selected' if user.prefs.usual_crop == 'cotton' }}>{{ _('Cotton') }}</option>
+                                <option value="sugarcane"{{ ' selected' if user.prefs.usual_crop == 'sugarcane' }}>{{ _('Sugarcane') }}</option>
+                                <option value="maize"{{ ' selected' if user.prefs.usual_crop == 'maize' }}>{{ _('Maize') }}</option>
+                                <option value="other"{{ ' selected' if user.prefs.usual_crop == 'other' }}>{{ _('Other') }}</option>
                             </select>
                         </div>
                         <div class="form-group">
-                            <label class="form-label" for="planting_date">Planting date</label>
+                            <label class="form-label" for="planting_date">{{ _('Planting date') }}</label>
                             <input class="form-input mono" type="date" name="planting_date" id="planting_date" required>
                         </div>
                     </div>
@@ -59,29 +60,29 @@
 
             <div class="surface">
                 <div class="surface-header">
-                    <div class="surface-title">2. Field boundary</div>
-                    <button type="button" class="btn btn-secondary btn-sm" onclick="loadDemoBoundary()">Use example field</button>
+                    <div class="surface-title">{{ _('2. Field boundary') }}</div>
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="loadDemoBoundary()">{{ _('Use example field') }}</button>
                 </div>
                 <div class="surface-body">
                     <input type="hidden" name="boundary_geojson" id="boundary_geojson">
 
                     <label class="dropzone" id="dropzone" for="geojson-upload">
                         <input type="file" name="boundary_file" accept=".geojson,.json" style="display:none;" id="geojson-upload">
-                        <div class="dropzone-title">Draw on the map, or upload a file</div>
-                        <div class="dropzone-hint" id="upload-status">GeoJSON file (.geojson or .json)</div>
+                        <div class="dropzone-title">{{ _('Draw on the map, or upload a file') }}</div>
+                        <div class="dropzone-hint" id="upload-status">{{ _('GeoJSON file (.geojson or .json)') }}</div>
                     </label>
 
                     <div style="margin-top:0.9rem; padding-top:0.85rem; border-top:1px solid var(--border);">
                         <div class="telemetry-kv">
-                            <span>Boundary</span>
-                            <span id="geom-status" style="color:var(--ink-muted);">Not drawn yet</span>
+                            <span>{{ _('Boundary') }}</span>
+                            <span id="geom-status" style="color:var(--ink-muted);">{{ _('Not drawn yet') }}</span>
                         </div>
                         <div class="telemetry-kv">
-                            <span>Area</span>
+                            <span>{{ _('Area') }}</span>
                             <span id="geom-area">—</span>
                         </div>
                         <div class="telemetry-kv">
-                            <span>Corners</span>
+                            <span>{{ _('Corners') }}</span>
                             <span id="geom-vertices">—</span>
                         </div>
                     </div>
@@ -89,26 +90,15 @@
             </div>
 
             <button type="submit" class="btn btn-primary btn-lg btn-block">
-                Save field
+                {{ _('Save field') }}
             </button>
         </div>
 
         <div class="surface" style="margin-bottom:0;">
             <div class="surface-header">
                 <div>
-                    <div class="surface-title">Draw your field</div>
-                    <div class="surface-caption">Find your area, then mark the corners of the field.</div>
-                </div>
-                <div style="display:flex; align-items:center; gap:0.45rem; flex-wrap:wrap;">
-                    <div class="segmented" role="tablist">
-                        <button type="button" class="seg-btn active" id="view-2d-btn" onclick="setAddViewMode('2d')">Draw</button>
-                        <button type="button" class="seg-btn" id="view-3d-btn" onclick="setAddViewMode('3d')">3D View</button>
-                    </div>
-                    <div class="segmented" id="add-base-group">
-                        <button type="button" class="seg-btn active" id="add-sat" onclick="setAddBase('sat')">Satellite</button>
-                        <button type="button" class="seg-btn" id="add-osm" onclick="setAddBase('osm')">Street</button>
-                    </div>
-                    <button type="button" class="btn btn-ghost btn-sm" onclick="clearBoundary()">Clear</button>
+                    <div class="surface-title">{{ _('Draw your field') }}</div>
+                    <div class="surface-caption">{{ _('Find your area, then mark the corners of the field.') }}</div>
                 </div>
             </div>
             <div class="surface-body" style="padding:0.85rem;">
@@ -116,18 +106,18 @@
                 <div class="location-finder-bar">
                     <div class="location-finder-row">
                         <div class="finder-field finder-wide">
-                            <label class="finder-label" for="place-search">Find your village, town or city</label>
-                            <input type="text" id="place-search" class="finder-input" placeholder="Type a name, e.g. Nabi Shah Bala">
+                            <label class="finder-label" for="place-search">{{ _('Find your village, town or city') }}</label>
+                            <input type="text" id="place-search" class="finder-input" placeholder="{{ _('Type a name, e.g. Nabi Shah Bala') }}">
                         </div>
                         <div class="finder-field">
-                            <label class="finder-label" for="province-select">Province</label>
+                            <label class="finder-label" for="province-select">{{ _('Province') }}</label>
                             <select id="province-select" class="finder-select" onchange="onProvinceChange()">
-                                <option value="">All Pakistan</option>
+                                <option value="">{{ _('All Pakistan') }}</option>
                             </select>
                         </div>
                         <div class="finder-field">
-                            <label class="finder-label" for="city-search">City or district</label>
-                            <input type="text" id="city-search" class="finder-input" placeholder="Type or choose…">
+                            <label class="finder-label" for="city-search">{{ _('City or district') }}</label>
+                            <input type="text" id="city-search" class="finder-input" placeholder="{{ _('Type or choose…') }}">
                         </div>
                     </div>
 
@@ -135,41 +125,65 @@
                         <div class="gps-actions">
                             <button type="button" class="btn btn-primary btn-sm" id="live-gps-btn" onclick="locateLiveGPS()">
                                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="3"></circle><path d="M12 2v3m0 14v3M2 12h3m14 0h3"></path></svg>
-                                Use my location
+                                {{ _('Use my location') }}
                             </button>
                             <button type="button" class="btn btn-secondary btn-sm" id="walk-toggle-btn" onclick="toggleWalkMode()">
-                                Walk the boundary
+                                {{ _('Walk the boundary') }}
                             </button>
                         </div>
                         <span class="gps-status-chip" id="gps-status">
                             <span class="gps-dot" id="gps-dot"></span>
-                            <span id="gps-status-text">Location ready</span>
+                            <span id="gps-status-text">{{ _('Location ready') }}</span>
                         </span>
                     </div>
 
                     <div class="walk-banner" id="walk-banner">
                         <div>
-                            <strong>Walking the boundary</strong> — <span id="walk-count">0 corners saved</span>. Walk to each corner of your field and tap Add Corner.
+                            <strong>{{ _('Walking the boundary') }}</strong> — <span id="walk-count">{{ _('{n} corners saved', n=0) }}</span>. {{ _('Walk to each corner of your field and tap Add Corner.') }}
                         </div>
                         <div style="display:flex; gap:0.4rem; flex-wrap:wrap;">
-                            <button type="button" class="btn btn-primary btn-sm" onclick="addWalkCorner()">+ Add Corner Here</button>
-                            <button type="button" class="btn btn-secondary btn-sm" onclick="undoWalkCorner()">Undo</button>
-                            <button type="button" class="btn btn-secondary btn-sm" onclick="finishWalkPolygon()">Finish Boundary</button>
-                            <button type="button" class="btn btn-ghost btn-sm" onclick="toggleWalkMode(false)">Cancel</button>
+                            <button type="button" class="btn btn-primary btn-sm" onclick="addWalkCorner()">{{ _('+ Add Corner Here') }}</button>
+                            <button type="button" class="btn btn-secondary btn-sm" onclick="undoWalkCorner()">{{ _('Undo') }}</button>
+                            <button type="button" class="btn btn-secondary btn-sm" onclick="finishWalkPolygon()">{{ _('Finish Boundary') }}</button>
+                            <button type="button" class="btn btn-ghost btn-sm" onclick="toggleWalkMode(false)">{{ _('Cancel') }}</button>
                         </div>
                     </div>
                 </div>
 
-                <div class="map-frame" id="map-2d-frame">
-                    <div id="map" style="height:540px;"></div>
-                    <div class="map-coords-chip" id="add-coords">Move cursor over map</div>
-                </div>
-                <div class="map-3d-frame" id="map-3d-frame">
-                    <div id="map-3d" class="map-3d-canvas"></div>
-                    <div class="map-3d-hint">Right-drag or Ctrl+drag to tilt &amp; rotate · Scroll to zoom</div>
-                    <div class="map-3d-actions">
-                        <button type="button" class="map-3d-btn" onclick="resetAdd3D()">Reset View</button>
-                        <button type="button" class="map-3d-btn" onclick="toggleAdd3DPitch()">Top / Tilt</button>
+                <div class="map-stage" id="map-stage">
+                    <div class="stage-bar">
+                        <div class="stage-group">
+                            <div class="segmented" role="group" aria-label="{{ _('View') }}">
+                                <button type="button" class="seg-btn active" id="view-2d-btn" onclick="setAddViewMode('2d')">2D</button>
+                                <button type="button" class="seg-btn" id="view-3d-btn" onclick="setAddViewMode('3d')">3D</button>
+                            </div>
+                            <div class="segmented" id="add-base-group" role="group" aria-label="{{ _('Background') }}">
+                                <button type="button" class="seg-btn active" id="add-sat" onclick="setAddBase('sat')">{{ _('Satellite') }}</button>
+                                <button type="button" class="seg-btn" id="add-osm" onclick="setAddBase('osm')">{{ _('Street') }}</button>
+                            </div>
+                        </div>
+                        <button type="button" class="btn btn-secondary btn-sm" id="stage-full-btn" aria-pressed="false">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+                            <span>{{ _('Full screen') }}</span>
+                        </button>
+                    </div>
+                    <div class="stage-map">
+                        <div class="map-frame" id="map-2d-frame">
+                            <div id="map"></div>
+                            <div class="map-coords-chip" id="add-coords">{{ _('Move cursor over map') }}</div>
+                        </div>
+                        <div class="map-3d-frame" id="map-3d-frame">
+                            <div id="map-3d" class="map-3d-canvas"></div>
+                            <div class="map-3d-hint">{{ _('Right-drag or Ctrl+drag to tilt and turn') }}</div>
+                            <div class="map-3d-actions">
+                                <button type="button" class="map-3d-btn" onclick="resetAdd3D()">{{ _('Reset view') }}</button>
+                                <button type="button" class="map-3d-btn" onclick="toggleAdd3DPitch()">{{ _('Top / Tilt') }}</button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="stage-bar" id="draw-bar">
+                        <div class="draw-status" id="draw-status" role="status"></div>
+                        <div class="stage-group" id="draw-actions"></div>
                     </div>
                 </div>
             </div>
@@ -181,7 +195,8 @@
 {% block scripts %}
 <script src="https://unpkg.com/leaflet-draw@1.0.4/dist/leaflet.draw.js"></script>
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
-<script src="/static/combobox.js"></script>
+<script src="{{ asset('combobox.js') }}"></script>
+<script src="{{ asset('draw.js') }}"></script>
 <script>
 const satTiles = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
     attribution: '&copy; Esri'
@@ -306,7 +321,7 @@ const provSel = document.getElementById('province-select');
 Object.keys(PK_LOCATIONS).forEach(prov => {
     const opt = document.createElement('option');
     opt.value = prov;
-    opt.textContent = prov;
+    opt.textContent = t(prov);
     provSel.appendChild(opt);
 });
 
@@ -372,11 +387,11 @@ const cityBox = makeCombobox({
 
 function goToPlace(item) {
     flyToCoords(item.lat, item.lon, item.zoom, item.name);
-    setGpsStatus('Showing ' + item.name, 'active');
+    setGpsStatus(t('Showing {place}', { place: item.name }), 'active');
 }
 
 function setGpsStatus(text, state) {
-    document.getElementById('gps-status-text').textContent = text;
+    document.getElementById('gps-status-text').textContent = t(text);
     document.getElementById('gps-dot').className = 'gps-dot' + (state ? ' ' + state : '');
 }
 
@@ -399,7 +414,7 @@ function onProvinceChange() {
     searchNear = prov ? prov.center : null;
     if (prov) {
         flyToCoords(prov.center[0], prov.center[1], prov.zoom, provSel.value);
-        setGpsStatus('Showing ' + provSel.value, '');
+        setGpsStatus(t('Showing {place}', { place: t(provSel.value) }), '');
     } else {
         map.flyTo([30.3753, 69.3451], 5, { duration: 0.8 });
         setGpsStatus('Showing all Pakistan', '');
@@ -415,7 +430,7 @@ function showUserGPS(lat, lng, accuracy) {
     }).addTo(map);
     gpsMarker = L.circleMarker([lat, lng], {
         radius: 7, color: '#FFFFFF', weight: 2.5, fillColor: '#15803D', fillOpacity: 1
-    }).addTo(map).bindPopup('<strong>Your Live Location</strong><br><span style="font-size:11px;">' + lat.toFixed(6) + '°, ' + lng.toFixed(6) + '° (±' + Math.round(accuracy || 0) + ' m)</span>');
+    }).addTo(map).bindPopup('<strong>' + t('Your live location') + '</strong><br><span style="font-size:11px;">' + lat.toFixed(6) + '°, ' + lng.toFixed(6) + '° (±' + Math.round(accuracy || 0) + ' m)</span>');
 }
 
 function locateLiveGPS() {
@@ -457,7 +472,7 @@ function toggleWalkMode(force) {
     if (!walkActive) {
         walkPoints = [];
         walkLayer.clearLayers();
-        document.getElementById('walk-count').textContent = '0 corners saved';
+        document.getElementById('walk-count').textContent = t('{n} corners saved', { n: 0 });
     }
 }
 
@@ -472,7 +487,7 @@ function redrawWalkPreview() {
         const latlngs = walkPoints.map(p => [p[1], p[0]]);
         L.polyline(latlngs, { color: '#F6F4EF', weight: 2.5, dashArray: '5 4' }).addTo(walkLayer);
     }
-    document.getElementById('walk-count').textContent = walkPoints.length + ' corner' + (walkPoints.length === 1 ? '' : 's') + ' saved';
+    document.getElementById('walk-count').textContent = walkPoints.length === 1 ? t('1 corner saved') : t('{n} corners saved', { n: walkPoints.length });
 }
 
 function addWalkCorner() {
@@ -514,15 +529,6 @@ function finishWalkPolygon() {
 
 const polyStyle = { color: '#F6F4EF', weight: 2.5, fillColor: '#2A6F4E', fillOpacity: 0.3 };
 
-const drawControl = new L.Control.Draw({
-    draw: {
-        polygon: { allowIntersection: false, showArea: true, shapeOptions: polyStyle },
-        polyline: false, circle: false, rectangle: false, marker: false, circlemarker: false,
-    },
-    edit: { featureGroup: drawnItems }
-});
-map.addControl(drawControl);
-
 function setAddBase(mode) {
     if (mode === 'sat') {
         map.removeLayer(osmTiles);
@@ -562,7 +568,7 @@ function updateTelemetry(geojsonObj) {
 
     const geom = extractPolygon(geojsonObj);
     if (!geom || geom.type !== 'Polygon' || !geom.coordinates || !geom.coordinates[0]) {
-        statusEl.textContent = 'Not a valid field shape';
+        statusEl.textContent = t('Not a valid field shape');
         statusEl.style.color = 'var(--sev-high)';
         areaEl.textContent = '—';
         vertEl.textContent = '—';
@@ -572,14 +578,14 @@ function updateTelemetry(geojsonObj) {
     const ring = geom.coordinates[0];
     const ha = ringAreaHa(ring);
     const verts = Math.max(0, ring.length - 1);
-    areaEl.textContent = ha.toFixed(2) + ' ha';
+    areaEl.textContent = Units.area(ha, 2);
     vertEl.textContent = verts;
 
     if (ha < 1.0 || ha > 1000.0) {
-        statusEl.textContent = 'Must be 1 to 1,000 ha';
+        statusEl.textContent = t('Must be {smallest} to {largest}', { smallest: Units.area(1), largest: Units.area(1000, 0) });
         statusEl.style.color = 'var(--sev-mod)';
     } else {
-        statusEl.textContent = 'Looks good';
+        statusEl.textContent = t('Looks good');
         statusEl.style.color = 'var(--sev-none)';
     }
 }
@@ -655,6 +661,7 @@ function setAddViewMode(mode) {
     document.getElementById('view-3d-btn').classList.toggle('active', mode === '3d');
     document.getElementById('map-2d-frame').style.display = mode === '2d' ? 'block' : 'none';
     document.getElementById('map-3d-frame').classList.toggle('active', mode === '3d');
+    drawer.setVisible(mode === '2d');
     document.getElementById('add-base-group').style.display = mode === '2d' ? 'inline-flex' : 'none';
     if (mode === '3d') {
         initAdd3D();
@@ -662,6 +669,11 @@ function setAddViewMode(mode) {
         setTimeout(() => map.invalidateSize(), 60);
     }
 }
+
+makeFullScreen(document.getElementById('map-stage'), document.getElementById('stage-full-btn'), () => {
+    map.invalidateSize();
+    if (addMap3d) addMap3d.resize();
+});
 
 function resetAdd3D() {
     if (!addMap3d) return;
@@ -675,6 +687,7 @@ function toggleAdd3DPitch() {
 }
 
 function applyGeoJSON(geojsonObj, sourceLabel) {
+    drawer.cancel();
     currentGeom = geojsonObj;
     drawnItems.clearLayers();
     const layer = L.geoJSON(geojsonObj, { style: polyStyle });
@@ -684,10 +697,11 @@ function applyGeoJSON(geojsonObj, sourceLabel) {
     }
     document.getElementById('boundary_geojson').value = JSON.stringify(geojsonObj);
     if (sourceLabel) {
-        document.getElementById('upload-status').textContent = sourceLabel;
+        document.getElementById('upload-status').textContent = t(sourceLabel);
     }
     updateTelemetry(geojsonObj);
     syncAdd3DBoundary();
+    drawer.refresh();
 }
 
 function clearBoundary() {
@@ -695,12 +709,13 @@ function clearBoundary() {
     drawnItems.clearLayers();
     document.getElementById('boundary_geojson').value = '';
     document.getElementById('geojson-upload').value = '';
-    document.getElementById('upload-status').textContent = 'GeoJSON file (.geojson or .json)';
-    document.getElementById('geom-status').textContent = 'Not drawn yet';
+    document.getElementById('upload-status').textContent = t('GeoJSON file (.geojson or .json)');
+    document.getElementById('geom-status').textContent = t('Not drawn yet');
     document.getElementById('geom-status').style.color = 'var(--ink-muted)';
     document.getElementById('geom-area').textContent = '—';
     document.getElementById('geom-vertices').textContent = '—';
     syncAdd3DBoundary();
+    drawer.refresh();
 }
 
 function loadDemoBoundary() {
@@ -723,31 +738,40 @@ function loadDemoBoundary() {
     if (dateInput && !dateInput.value) dateInput.value = new Date().toISOString().slice(0, 10);
 }
 
-map.on(L.Draw.Event.CREATED, function(e) {
-    drawnItems.clearLayers();
-    drawnItems.addLayer(e.layer);
-    const geom = e.layer.toGeoJSON().geometry;
-    currentGeom = geom;
-    document.getElementById('boundary_geojson').value = JSON.stringify(geom);
-    document.getElementById('upload-status').textContent = 'Drawn on the map';
-    updateTelemetry(geom);
-    syncAdd3DBoundary();
-});
-
-map.on(L.Draw.Event.EDITED, function() {
-    const layers = drawnItems.getLayers();
-    if (layers.length > 0) {
-        const geom = layers[0].toGeoJSON().geometry;
+const drawer = makeFieldDrawer({
+    map, layers: drawnItems, style: polyStyle, areaOf: ringAreaHa,
+    onChange(geom) {
+        if (!geom) return clearBoundary();
         currentGeom = geom;
+        document.getElementById('geojson-upload').value = ''; // the drawing replaces an uploaded file
         document.getElementById('boundary_geojson').value = JSON.stringify(geom);
+        document.getElementById('upload-status').textContent = t('Drawn on the map');
         updateTelemetry(geom);
         syncAdd3DBoundary();
+    },
+    // The other view and the walk would disturb a drawing in progress.
+    onBusy(busy) {
+        ['view-3d-btn', 'walk-toggle-btn'].forEach(id => { document.getElementById(id).disabled = busy; });
     }
 });
 
-map.on(L.Draw.Event.DELETED, function() {
-    clearBoundary();
+document.getElementById('farm-form').addEventListener('submit', e => {
+    const problem = drawer.finishPending();
+    const missing = !document.getElementById('boundary_geojson').value && !document.getElementById('geojson-upload').value;
+    if (problem || missing) {
+        e.preventDefault();
+        setAddViewMode('2d');
+        drawer.warn(problem || 'Draw your field first, or upload a file.');
+        document.getElementById('map-stage').scrollIntoView({ block: 'center', behavior: 'smooth' });
+    }
 });
+
+if (PREFS.base === 'osm') setAddBase('osm');
+if (PK_LOCATIONS[PREFS.province]) {
+    provSel.value = PREFS.province;
+    searchNear = PK_LOCATIONS[PREFS.province].center;
+    map.setView(searchNear, PK_LOCATIONS[PREFS.province].zoom);
+}
 
 map.on('mousemove', e => {
     document.getElementById('add-coords').textContent =
@@ -762,8 +786,8 @@ function handleGeoJSONFile(file) {
             const parsed = JSON.parse(ev.target.result);
             applyGeoJSON(parsed, 'Loaded: ' + file.name);
         } catch (err) {
-            document.getElementById('upload-status').textContent = 'This is not a valid GeoJSON file';
-            document.getElementById('geom-status').textContent = 'File could not be read';
+            document.getElementById('upload-status').textContent = t('This is not a valid GeoJSON file');
+            document.getElementById('geom-status').textContent = t('File could not be read');
             document.getElementById('geom-status').style.color = 'var(--sev-high)';
         }
     };

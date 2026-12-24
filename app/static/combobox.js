@@ -37,7 +37,7 @@ function makeCombobox(options) {
     function message(text) {
         items = [];
         active = -1;
-        const note = line('combo-note', text);
+        const note = line('combo-note', t(text));
         note.setAttribute('role', 'status');
         list.replaceChildren(note);
         setOpen(true);
@@ -67,11 +67,11 @@ function makeCombobox(options) {
             row.setAttribute('role', 'option');
             row.setAttribute('aria-selected', 'false');
             row.append(line('combo-name', item.name));
-            if (item.detail) row.append(line('combo-detail', item.detail));
+            if (item.detail) row.append(line('combo-detail', t(item.detail)));
             row.addEventListener('click', () => pick(item));
             return row;
         }));
-        if (options.credit) list.append(line('combo-note', options.credit));
+        if (options.credit) list.append(line('combo-note', t(options.credit)));
         list.scrollTop = 0;
         setOpen(true);
     }

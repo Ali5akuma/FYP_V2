@@ -3,7 +3,6 @@ import math
 from shapely.errors import GEOSException
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Form, UploadFile, File
 from fastapi.responses import RedirectResponse, HTMLResponse
-from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
 from shapely.geometry import shape, mapping
 from shapely.validation import make_valid
@@ -12,13 +11,14 @@ from app.database import get_db
 from app.models import User, Farm
 from app.auth import get_current_user
 from app.config import settings
-from app.services import land_check, place, weather
+from app.services import history, land_check, pipeline, place, scheduler, weather
+from app.templating import templates
+from app.units import format_area
 
 router = APIRouter(prefix="/farms", tags=["farms"])
-templates = Jinja2Templates(directory="app/templates")
 
 
-def validate_boundary(geojson_str: str) -> tuple:
+def validate_boundary(geojson_str: str, unit: str = "ha") -> tuple:
     try:
         geojson = json.loads(geojson_str)
     except json.JSONDecodeError:
@@ -64,9 +64,11 @@ def validate_boundary(geojson_str: str) -> tuple:
     area_ha = area_m2 / 10000.0
 
     if not math.isfinite(area_ha) or area_ha < settings.MIN_FARM_AREA_HA:
-        raise ValueError(f"Farm area ({area_ha:.2f} ha) is below minimum ({settings.MIN_FARM_AREA_HA} ha)")
+        raise ValueError(f"This field is too small ({format_area(area_ha, unit, 2)}). "
+                         f"The smallest is {format_area(settings.MIN_FARM_AREA_HA, unit)}.")
     if area_ha > settings.MAX_FARM_AREA_HA:
-        raise ValueError(f"Farm area ({area_ha:.2f} ha) exceeds maximum ({settings.MAX_FARM_AREA_HA} ha)")
+        raise ValueError(f"This field is too large ({format_area(area_ha, unit)}). "
+                         f"The largest is {format_area(settings.MAX_FARM_AREA_HA, unit)}.")
 
     return json.dumps(mapping(poly)), area_ha
 
@@ -100,7 +102,7 @@ async def add_farm(
         )
 
     try:
-        validated_geojson, area_ha = validate_boundary(geojson_str)
+        validated_geojson, area_ha = validate_boundary(geojson_str, user.prefs.area_unit)
     except ValueError as e:
         return templates.TemplateResponse(
             "add_farm.html",
@@ -119,6 +121,7 @@ async def add_farm(
     db.add(farm)
     db.commit()
     db.refresh(farm)
+    scheduler.wake()  # starts the backfill of past pictures in the background
     return RedirectResponse(f"/farms/{farm.id}", status_code=302)
 
 
@@ -142,7 +145,9 @@ def farm_detail(request: Request, farm_id: int, land: str = "", user: User = Dep
         "farm_detail.html",
         {"request": request, "user": user, "farm": farm, "field_lat": centre.y, "field_lon": centre.x,
          "land": land_check.describe(checked) if checked else None, "stopped": land == "stopped",
-         "land_check_on": settings.LAND_CHECK_ENABLED},
+         "land_check_on": settings.LAND_CHECK_ENABLED, "auto_on": settings.AUTO_ANALYSIS_ENABLED,
+         "backfill_days": settings.BACKFILL_DAYS, "planted": pipeline.planted_on(farm),
+         "trend": history.trend(db, farm)},
     )
 
 
@@ -163,7 +168,7 @@ def farm_land_check(request: Request, farm_id: int, user: User = Depends(get_cur
     if not farm:
         raise HTTPException(status_code=404, detail="Farm not found")
     land = land_check.describe(land_check.get_check(db, farm))
-    return templates.TemplateResponse("_land_check.html", {"request": request, "farm": farm, "land": land})
+    return templates.TemplateResponse("_land_check.html", {"request": request, "user": user, "farm": farm, "land": land})
 
 
 @router.get("/{farm_id}/place")

@@ -1,0 +1,31 @@
+/* The map stage on the Add Field page: a bar above and a bar below, never over the map. */
+.map-stage { display: flex; flex-direction: column; gap: 0.6rem; }
+.stage-map .map-frame #map,
+.stage-map .map-3d-canvas { height: 540px; }
+
+.stage-bar { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; flex-wrap: wrap; }
+.stage-bar[hidden] { display: none; }
+.stage-group { display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap; }
+.stage-bar .btn { min-height: 38px; }
+.btn:disabled, .seg-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+#draw-bar { min-height: 54px; padding: 0.45rem 0.45rem 0.45rem 0.85rem; background: var(--bg-subtle); border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.draw-status { flex: 1 1 200px; font-size: 0.88rem; font-weight: 600; color: var(--ink-secondary); }
+.draw-status.draw-warning { color: var(--sev-high); }
+
+/* Full screen */
+.map-stage.stage-full { position: fixed; inset: 0; z-index: 3000; padding: 0.6rem; background: var(--bg-canvas); }
+.stage-full .stage-map { flex: 1; min-height: 0; }
+.stage-full .map-frame, .stage-full .map-3d-frame.active { height: 100%; }
+.stage-full .stage-map .map-frame #map, .stage-full .stage-map .map-3d-canvas { height: 100%; }
+body.no-scroll { overflow: hidden; }
+
+/* The bar gives the instructions; the library's label that follows the cursor only shows mistakes. */
+.leaflet-draw-tooltip:not(.leaflet-error-draw-tooltip) { display: none; }
+
+@media (max-width: 600px) {
+    .stage-map .map-frame #map, .stage-map .map-3d-canvas { height: 420px; }
+    #draw-bar { padding: 0.6rem; }
+    #draw-actions { width: 100%; }
+    #draw-actions .btn { flex: 1 1 auto; justify-content: center; min-height: 44px; }
+}
