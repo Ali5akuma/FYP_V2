@@ -1,51 +1,51 @@
 {% extends "base.html" %}
-{% block title %}Compare dates — {{ farm.name }} — Crop Pulse{% endblock %}
+{% block title %}{{ _('Compare dates') }} — {{ farm.name }} — Crop Pulse{% endblock %}
 {% block head %}<link rel="stylesheet" href="{{ asset('insights.css') }}">{% endblock %}
 {% macro map(colours, labels) %}
 <svg class="field-svg" viewBox="-2 -2 {{ drawing.width + 4 }} {{ drawing.height + 4 }}" role="img" aria-label="{{ caller() }}">
-    {% for row in result.rows %}<path class="cell" d="{{ drawing.zones[row.id].path }}" fill="{{ colours[row.id] }}"><title>{{ row.code }} · {{ row.where }}: {{ labels[row.id] }}</title></path>{% endfor %}
+    {% for row in result.rows %}<path class="cell" d="{{ drawing.zones[row.id].path }}" fill="{{ colours[row.id] }}"><title>{{ row.code }} · {{ _(row.where) }}: {{ labels[row.id] }}</title></path>{% endfor %}
     <path class="edge" d="{{ drawing.outline }}"/>
     {% for row in result.rows if drawing.zones[row.id].room %}<text x="{{ drawing.zones[row.id].x }}" y="{{ drawing.zones[row.id].y }}" fill="{{ ink_on(colours[row.id]) }}">{{ labels[row.id] }}</text>{% endfor %}
 </svg>
 {% endmacro %}
-{% macro day(d) %}{{ d.day }} {{ d.strftime('%b %Y') }}{% endmacro %}
+{% macro day(d) %}{{ d | day }}{% endmacro %}
 {% block content %}
 <div class="page-header">
     <div>
-        <div class="breadcrumb"><a href="/">My Fields</a><span class="breadcrumb-sep">/</span><a href="/farms/{{ farm.id }}">{{ farm.name }}</a><span class="breadcrumb-sep">/</span><span>Compare dates</span></div>
-        <h1 class="page-title">Compare two dates</h1>
-        <p class="page-subtitle">See which parts of {{ farm.name }} became greener or less green.</p>
+        <div class="breadcrumb"><a href="/">{{ _('My Fields') }}</a><span class="breadcrumb-sep">/</span><a href="/farms/{{ farm.id }}">{{ farm.name }}</a><span class="breadcrumb-sep">/</span><span>{{ _('Compare dates') }}</span></div>
+        <h1 class="page-title">{{ _('Compare two dates') }}</h1>
+        <p class="page-subtitle">{{ _('See which parts of {field} became greener or less green.', field=farm.name) }}</p>
     </div>
-    <div class="header-actions"><a href="/farms/{{ farm.id }}" class="btn btn-secondary">Back to field</a></div>
+    <div class="header-actions"><a href="/farms/{{ farm.id }}" class="btn btn-secondary">{{ _('Back to field') }}</a></div>
 </div>
 
 {% if images | length < 2 %}
-<div class="surface"><div class="empty-state" style="padding:2.5rem 1.5rem;"><div class="empty-title">Not enough pictures yet</div>
-    <p class="empty-desc">Comparing needs two clear satellite pictures of this field. New ones are checked automatically.</p></div></div>
+<div class="surface"><div class="empty-state" style="padding:2.5rem 1.5rem;"><div class="empty-title">{{ _('Not enough pictures yet') }}</div>
+    <p class="empty-desc">{{ _('Comparing needs two clear satellite pictures of this field. New ones are checked automatically.') }}</p></div></div>
 {% else %}
 <section class="surface"><form class="surface-body compare-form" method="get">
-    <div class="form-group"><label class="form-label" for="a">Earlier date</label>
+    <div class="form-group"><label class="form-label" for="a">{{ _('Earlier date') }}</label>
         <select class="form-select" id="a" name="a">{% for i in images %}<option value="{{ i.image_date }}"{{ ' selected' if i is sameas first }}>{{ day(i.image_date) }}</option>{% endfor %}</select></div>
-    <div class="form-group"><label class="form-label" for="b">Later date</label>
+    <div class="form-group"><label class="form-label" for="b">{{ _('Later date') }}</label>
         <select class="form-select" id="b" name="b">{% for i in images %}<option value="{{ i.image_date }}"{{ ' selected' if i is sameas second }}>{{ day(i.image_date) }}</option>{% endfor %}</select></div>
-    <div class="form-group"><label class="form-label" for="show">Show</label>
-        <select class="form-select" id="show" name="show"><option value="NDVI">Greenness</option><option value="NDWI"{{ ' selected' if show == 'NDWI' }}>Leaf moisture</option></select></div>
-    <button class="btn btn-primary">Compare</button>
+    <div class="form-group"><label class="form-label" for="show">{{ _('Show') }}</label>
+        <select class="form-select" id="show" name="show"><option value="NDVI">{{ _('Greenness') }}</option><option value="NDWI"{{ ' selected' if show == 'NDWI' }}>{{ _('Leaf moisture') }}</option></select></div>
+    <button class="btn btn-primary">{{ _('Compare') }}</button>
 </form></section>
 
 {% if before %}
-<div class="alert alert-info" role="status">{{ 'Both pictures were' if before | length == 2 else 'The picture from ' ~ day(before[0].image_date) ~ ' was' }} taken before your planting date, so {{ 'they show' if before | length == 2 else 'it shows' }} the previous crop or bare soil.</div>
+<div class="alert alert-info" role="status">{{ _('Both pictures were taken before your planting date, so they show the previous crop or bare soil.') if before | length == 2 else _('The picture from {date} was taken before your planting date, so it shows the previous crop or bare soil.', date=before[0].image_date | day) }}</div>
 {% endif %}
 
 {% set more_word, less_word = ('greener', 'less green') if show == 'NDVI' else ('moister', 'drier') %}
 <section class="surface">
-    <div class="surface-header"><h2 class="surface-title">{{ name }}</h2><span class="provenance-tag">Darker means {{ more_word }}</span></div>
+    <div class="surface-header"><h2 class="surface-title">{{ _(name) }}</h2><span class="provenance-tag">{{ _('Darker means greener') if show == 'NDVI' else _('Darker means moister') }}</span></div>
     <div class="surface-body">
         {% if result.old is not none and result.new is not none %}
         <p class="compare-words">
             {%- set diff = result.new - result.old -%}
-            On average the field {{ 'stayed about the same' if diff | abs <= same_limit else 'became ' ~ (more_word if diff > 0 else less_word) }}: {{ '%.2f' % result.old }} → {{ '%.2f' % result.new }}.</p>
-        <p class="surface-caption" style="margin-bottom:1.1rem;">{{ result.more }} zone{{ '' if result.more == 1 else 's' }} {{ more_word }} · {{ result.less }} {{ less_word }} · {{ result.same }} about the same (a change of up to {{ '%.2f' % same_limit }})</p>
+            {{ _('On average the field stayed about the same: {n} → {n2}.' if diff | abs <= same_limit else 'On average the field became ' ~ (more_word if diff > 0 else less_word) ~ ': {n} → {n2}.', n='%.2f' % result.old, n2='%.2f' % result.new) }}</p>
+        <p class="surface-caption" style="margin-bottom:1.1rem;">{{ _('Zones {more}: {n} · {less}: {n2} · about the same: {n3} (a change of up to {n4})', more=_(more_word), less=_(less_word), n=result.more, n2=result.less, n3=result.same, n4='%.2f' % same_limit) }}</p>
         {% endif %}
         {% set old, new, diff, old_text, new_text, diff_text = {}, {}, {}, {}, {}, {} %}
         {% for r in result.rows %}
@@ -53,22 +53,22 @@
             {% set _ = old_text.update({r.id: '%.2f' % r.old if r.old is not none else '–'}) %}{% set _ = new_text.update({r.id: '%.2f' % r.new if r.new is not none else '–'}) %}{% set _ = diff_text.update({r.id: '%+.2f' % r.change if r.change is not none else '–'}) %}
         {% endfor %}
         <div class="compare-maps">
-            <figure><figcaption>{{ day(first.image_date) }}<span>Earlier</span></figcaption>{% call map(old, old_text) %}Map of {{ name | lower }} on {{ day(first.image_date) }}. The numbers are in the table below.{% endcall %}
+            <figure><figcaption>{{ day(first.image_date) }}<span>{{ _('Earlier') }}</span></figcaption>{% call map(old, old_text) %}{{ _('Map of the readings on {date}. The numbers are in the table below.', date=first.image_date | day) }}{% endcall %}
                 <div class="scale"><span>{{ scale[0] }}</span><i style="background:linear-gradient(90deg, {{ scale[2] }}, {{ scale[3] }})"></i><span>{{ scale[1] }}</span></div></figure>
-            <figure><figcaption>{{ day(second.image_date) }}<span>Later</span></figcaption>{% call map(new, new_text) %}Map of {{ name | lower }} on {{ day(second.image_date) }}. The numbers are in the table below.{% endcall %}
+            <figure><figcaption>{{ day(second.image_date) }}<span>{{ _('Later') }}</span></figcaption>{% call map(new, new_text) %}{{ _('Map of the readings on {date}. The numbers are in the table below.', date=second.image_date | day) }}{% endcall %}
                 <div class="scale"><span>{{ scale[0] }}</span><i style="background:linear-gradient(90deg, {{ scale[2] }}, {{ scale[3] }})"></i><span>{{ scale[1] }}</span></div></figure>
-            <figure><figcaption>What changed<span>Later minus earlier</span></figcaption>{% call map(diff, diff_text) %}Map of the change between the two dates. The numbers are in the table below.{% endcall %}
-                <div class="scale"><span>{{ less_word | capitalize }}</span><i style="background:linear-gradient(90deg, {{ ends | join(', ') }})"></i><span>{{ more_word | capitalize }}</span></div></figure>
+            <figure><figcaption>{{ _('What changed') }}<span>{{ _('Later minus earlier') }}</span></figcaption>{% call map(diff, diff_text) %}{{ _('Map of the change between the two dates. The numbers are in the table below.') }}{% endcall %}
+                <div class="scale"><span>{{ _(less_word | capitalize) }}</span><i style="background:linear-gradient(90deg, {{ ends | join(', ') }})"></i><span>{{ _(more_word | capitalize) }}</span></div></figure>
         </div>
     </div>
 </section>
 
 <section class="surface">
-    <div class="surface-header"><h2 class="surface-title">Zone by zone</h2><span class="provenance-tag">Largest drop first</span></div>
-    <div class="table-wrap zone-scroll"><table class="data-table"><thead><tr><th>Zone</th><th>Place</th><th>Earlier</th><th>Later</th><th>Change</th></tr></thead><tbody>
-        {% for r in result.rows %}<tr><td class="mono">{{ r.code }}</td><td>{{ r.where }}</td><td class="mono">{{ old_text[r.id] }}</td><td class="mono">{{ new_text[r.id] }}</td><td class="mono"><strong>{{ diff_text[r.id] }}</strong></td></tr>{% endfor %}
+    <div class="surface-header"><h2 class="surface-title">{{ _('Zone by zone') }}</h2><span class="provenance-tag">{{ _('Largest drop first') }}</span></div>
+    <div class="table-wrap zone-scroll"><table class="data-table"><thead><tr><th>{{ _('Zone') }}</th><th>{{ _('Place') }}</th><th>{{ _('Earlier') }}</th><th>{{ _('Later') }}</th><th>{{ _('Change') }}</th></tr></thead><tbody>
+        {% for r in result.rows %}<tr><td class="mono">{{ r.code }}</td><td>{{ _(r.where) }}</td><td class="mono">{{ old_text[r.id] }}</td><td class="mono">{{ new_text[r.id] }}</td><td class="mono"><strong>{{ diff_text[r.id] }}</strong></td></tr>{% endfor %}
     </tbody></table></div>
 </section>
-<p class="surface-caption">A drop is normal when a crop ripens or has been harvested. Always check the field yourself before you act.</p>
+<p class="surface-caption">{{ _('A drop is normal when a crop ripens or has been harvested. Always check the field yourself before you act.') }}</p>
 {% endif %}
 {% endblock %}

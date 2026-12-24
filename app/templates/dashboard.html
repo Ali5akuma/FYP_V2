@@ -1,6 +1,7 @@
 {% extends "base.html" %}
-{% block title %}My Fields — Crop Pulse{% endblock %}
+{% block title %}{{ _('My Fields — Crop Pulse') }}{% endblock %}
 {% block content %}
+{% set visible_count = ('<span id="visible-count">' ~ (farms | length) ~ '</span>') | safe %}
 {% set ns = namespace(total_area=0.0, completed_scans=0) %}
 {% for f in farms %}
     {% set ns.total_area = ns.total_area + (f.area_ha or 0) %}
@@ -13,28 +14,28 @@
 
 <div class="page-header">
     <div>
-        <h1 class="page-title">My Fields</h1>
-        <p class="page-subtitle">Choose a field to see its crop health and weather.</p>
+        <h1 class="page-title">{{ _('My Fields') }}</h1>
+        <p class="page-subtitle">{{ _('Choose a field to see its crop health and weather.') }}</p>
     </div>
     <div class="header-actions">
         <a href="/farms/add" class="btn btn-primary">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-            Add Field
+            {{ _('Add Field') }}
         </a>
     </div>
 </div>
 
 <div class="kpi-strip">
     <div class="kpi-cell">
-        <span class="kpi-label">Fields</span>
+        <span class="kpi-label">{{ _('Fields') }}</span>
         <span class="kpi-value">{{ farms | length }}</span>
     </div>
     <div class="kpi-cell">
-        <span class="kpi-label">Total area</span>
+        <span class="kpi-label">{{ _('Total area') }}</span>
         <span class="kpi-value">{{ ns.total_area | area(user) }}</span>
     </div>
     <div class="kpi-cell">
-        <span class="kpi-label">Health checks done</span>
+        <span class="kpi-label">{{ _('Health checks done') }}</span>
         <span class="kpi-value">{{ ns.completed_scans }}</span>
     </div>
 </div>
@@ -43,12 +44,12 @@
 <div class="surface">
     <div class="surface-header">
         <div>
-            <div class="surface-title">Map</div>
-            <div class="surface-caption">Click a field to open it.</div>
+            <div class="surface-title">{{ _('Map') }}</div>
+            <div class="surface-caption">{{ _('Click a field to open it.') }}</div>
         </div>
         <div class="segmented">
-            <button type="button" class="seg-btn active" id="base-sat" onclick="setPortfolioBase('sat')">Satellite</button>
-            <button type="button" class="seg-btn" id="base-map" onclick="setPortfolioBase('map')">Street</button>
+            <button type="button" class="seg-btn active" id="base-sat" onclick="setPortfolioBase('sat')">{{ _('Satellite') }}</button>
+            <button type="button" class="seg-btn" id="base-map" onclick="setPortfolioBase('map')">{{ _('Street') }}</button>
         </div>
     </div>
     <div class="surface-body" style="padding:0.85rem;">
@@ -61,23 +62,23 @@
 <div class="surface">
     <div class="surface-header">
         <div>
-            <div class="surface-title">All fields</div>
-            <div class="surface-caption"><span id="visible-count">{{ farms | length }}</span> of {{ farms | length }} shown</div>
+            <div class="surface-title">{{ _('All fields') }}</div>
+            <div class="surface-caption">{{ _html('{shown} of {n} shown', shown=visible_count, n=farms | length) }}</div>
         </div>
         <div class="search-wrap">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-            <input type="text" class="search-input" id="parcel-search" placeholder="Search name or crop…">
+            <input type="text" class="search-input" id="parcel-search" placeholder="{{ _('Search name or crop…') }}">
         </div>
     </div>
     <div class="table-wrap">
         <table class="data-table" id="parcel-table">
             <thead>
                 <tr>
-                    <th>Field</th>
-                    <th class="wide-only">Crop</th>
-                    <th class="wide-only">Area</th>
-                    <th class="wide-only">Planted</th>
-                    <th>Last health check</th>
+                    <th>{{ _('Field') }}</th>
+                    <th class="wide-only">{{ _('Crop') }}</th>
+                    <th class="wide-only">{{ _('Area') }}</th>
+                    <th class="wide-only">{{ _('Planted') }}</th>
+                    <th>{{ _('Last health check') }}</th>
                     <th></th>
                 </tr>
             </thead>
@@ -85,26 +86,26 @@
                 {% for farm in farms %}
                 {% set checked = farm.images | selectattr('status', 'equalto', 'DONE') | first %}
                 <tr class="clickable-row parcel-row"
-                    data-search="{{ (farm.name ~ ' ' ~ farm.crop_type) | lower }}"
+                    data-search="{{ (farm.name ~ ' ' ~ farm.crop_type ~ ' ' ~ _(farm.crop_type)) | lower }}"
                     onclick="if(!event.target.closest('a')) location.href='/farms/{{ farm.id }}'">
                     <td>
                         <div style="font-weight:600; color:var(--ink-primary);">{{ farm.name }}</div>
                     </td>
-                    <td class="wide-only"><span class="pill">{{ farm.crop_type }}</span></td>
-                    <td class="mono wide-only">{{ farm.area_ha | area(user) }}</td>
+                    <td class="wide-only"><span class="pill">{{ _(farm.crop_type | capitalize) }}</span></td>
+                    <td class="mono wide-only" dir="auto">{{ farm.area_ha | area(user) }}</td>
                     <td class="mono wide-only" style="color:var(--ink-secondary);">{{ farm.planting_date }}</td>
                     <td>
                         {% if checked %}
-                            <span class="severity-badge severity-COMPLETED">{{ checked.image_date.day }} {{ checked.image_date.strftime('%b %Y') }}</span>
+                            <span class="severity-badge severity-COMPLETED">{{ checked.image_date | day }}</span>
                         {% else %}
-                            <span class="severity-badge severity-UNDETERMINED">Not checked yet</span>
+                            <span class="severity-badge severity-UNDETERMINED">{{ _('Not checked yet') }}</span>
                         {% endif %}
                     </td>
-                    <td style="text-align:right; white-space:nowrap;">
+                    <td style="text-align:end; white-space:nowrap;">
                         {% if farm.observations %}
-                            <a href="/analysis/{{ farm.id }}/results" class="btn btn-secondary btn-sm">Crop health</a>
+                            <a href="/analysis/{{ farm.id }}/results" class="btn btn-secondary btn-sm">{{ _('Crop health') }}</a>
                         {% endif %}
-                        <a href="/farms/{{ farm.id }}" class="btn btn-ghost btn-sm{{ ' wide-only' if farm.observations }}">Open</a>
+                        <a href="/farms/{{ farm.id }}" class="btn btn-ghost btn-sm{{ ' wide-only' if farm.observations }}">{{ _('Open') }}</a>
                     </td>
                 </tr>
                 {% endfor %}
@@ -122,11 +123,11 @@
                 <polyline points="2 12 12 17 22 12"></polyline>
             </svg>
         </div>
-        <h2 class="empty-title">No fields yet</h2>
+        <h2 class="empty-title">{{ _('No fields yet') }}</h2>
         <p class="empty-desc">
-            Draw your field on the map to see its crop health and weather.
+            {{ _('Draw your field on the map to see its crop health and weather.') }}
         </p>
-        <a href="/farms/add" class="btn btn-primary">Add your first field</a>
+        <a href="/farms/add" class="btn btn-primary">{{ _('Add your first field') }}</a>
     </div>
 </div>
 {% endif %}
@@ -140,7 +141,7 @@ const portfolioFarms = [
     {
         id: {{ farm.id }},
         name: {{ farm.name | tojson }},
-        crop: {{ farm.crop_type | tojson }},
+        crop: {{ _(farm.crop_type | capitalize) | tojson }},
         area: {{ farm.area_ha }},
         boundary: {{ farm.boundary_geojson | safe }}
     }{% if not loop.last %},{% endif %}

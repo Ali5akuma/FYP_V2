@@ -168,7 +168,7 @@ def farm_land_check(request: Request, farm_id: int, user: User = Depends(get_cur
     if not farm:
         raise HTTPException(status_code=404, detail="Farm not found")
     land = land_check.describe(land_check.get_check(db, farm))
-    return templates.TemplateResponse("_land_check.html", {"request": request, "farm": farm, "land": land})
+    return templates.TemplateResponse("_land_check.html", {"request": request, "user": user, "farm": farm, "land": land})
 
 
 @router.get("/{farm_id}/place")

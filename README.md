@@ -241,6 +241,18 @@ Key settings in `app/config.py` (can be overridden via environment variables):
 
 ---
 
+## Languages
+
+The app is available in English and Urdu. The button at the bottom of the menu, on the sign-in pages and under
+Settings switches the language. The choice is kept in the account and also applies to its e-mails.
+
+- The code is written in English. `app/static/lang-ur.js` holds the Urdu text for each English text, for the server
+  (`app/i18n.py`) and the browser (`app/static/i18n.js`). To correct a wording, change the right-hand side of its line.
+- Keep places such as `{n}` or `{field}` in the Urdu text. A text without a translation is shown in English.
+- In templates write `{{ _('Text') }}`, in scripts `t('Text')`. `tests/test_language.py` fails if a text has no Urdu.
+- Names of fields, villages and cities are not translated. The spreadsheet downloads stay in English.
+- The Urdu was not yet reviewed by a farming expert. Please have a fluent speaker read it before farmers use it.
+
 ## Demo Boundary
 
 The included `demo_boundary.geojson` is a rectangular polygon covering agricultural land near coordinates **(72.05E, 30.40N)** in Punjab, Pakistan. This area has reliable Sentinel-2 coverage and is good for testing.

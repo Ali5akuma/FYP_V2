@@ -25,7 +25,7 @@ function makeFieldDrawer({ map, layers, style, areaOf, onChange, onBusy }) {
         const b = document.createElement('button');
         b.type = 'button';
         b.className = 'btn btn-sm btn-' + kind;
-        b.textContent = text;
+        b.textContent = t(text);
         b.disabled = !!disabled;
         b.addEventListener('click', onClick);
         return b;
@@ -33,17 +33,17 @@ function makeFieldDrawer({ map, layers, style, areaOf, onChange, onBusy }) {
 
     function refresh() {
         const points = corners();
-        const size = points.length > 2 ? ' · about ' + Units.area(ringArea(points), 2) : '';
+        const size = points.length > 2 ? ' · ' + t('about {area}', { area: Units.area(ringArea(points), 2) }) : '';
         let text, buttons;
         if (pen) {
             text = !points.length ? 'Tap the first corner of your field.'
-                : points.length + (points.length === 1 ? ' corner' : ' corners') + size
-                  + (points.length < 3 ? '. Tap the next corner.' : '');
+                : points.length < 3 ? points.length + (points.length === 1 ? ' corner. Tap the next corner.' : ' corners. Tap the next corner.')
+                : t(points.length + ' corners') + size;
             buttons = [button('Finish', 'primary', finish, points.length < 3),
                        button('Delete last point', 'secondary', undo, !points.length),
                        button('Cancel', 'ghost', cancel)];
         } else if (editor) {
-            text = 'Drag the corners into place · about ' + Units.area(ringArea(shape().getLatLngs()[0]), 2);
+            text = t('Drag the corners into place') + ' · ' + t('about {area}', { area: Units.area(ringArea(shape().getLatLngs()[0]), 2) });
             buttons = [button('Save changes', 'primary', saveEdit), button('Cancel', 'ghost', cancel)];
         } else if (shape()) {
             text = 'Your field is marked.';
@@ -53,7 +53,7 @@ function makeFieldDrawer({ map, layers, style, areaOf, onChange, onBusy }) {
             text = 'Find your field, then mark its corners.';
             buttons = [button('Draw field', 'primary', start)];
         }
-        status.textContent = warning || text;
+        status.textContent = t(warning || text);
         status.classList.toggle('draw-warning', !!warning);
         actions.replaceChildren(...buttons);
         onBusy(!!(pen || editor));
@@ -151,7 +151,7 @@ function makeFullScreen(stage, button, onResize) {
         stage.classList.toggle('stage-full', on);
         document.body.classList.toggle('no-scroll', on);
         button.setAttribute('aria-pressed', on);
-        label.textContent = on ? 'Exit full screen' : 'Full screen';
+        label.textContent = t(on ? 'Exit full screen' : 'Full screen');
         setTimeout(onResize, 80);
     }
 

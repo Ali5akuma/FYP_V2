@@ -163,7 +163,7 @@
 }
 .weather-group { padding: 1.05rem 1.25rem; min-width: 0; }
 .weather-group-today { grid-column: 1 / -1; background: var(--accent-soft); border-bottom: 1px solid var(--border); }
-.weather-group-past { border-right: 1px solid var(--border); }
+.weather-group-past { border-inline-end: 1px solid var(--border); }
 .weather-group-next { background: var(--bg-subtle); }
 
 .weather-days { list-style: none; }
@@ -185,7 +185,7 @@
     gap: 0.15rem 0.75rem;
     flex-wrap: wrap;
 }
-.weather-day-label { margin-left: 0.5rem; color: var(--ink-secondary); }
+.weather-day-label { margin-inline-start: 0.5rem; color: var(--ink-secondary); }
 .weather-day-temps { display: inline-flex; gap: 0.6rem; white-space: nowrap; }
 .weather-day-temps > :first-child > :last-child { font-weight: 700; }
 
@@ -235,7 +235,7 @@
 
 @media (max-width: 860px) {
     .weather-groups { grid-template-columns: 1fr; }
-    .weather-group-past { border-right: none; order: 1; } /* forecast first on phones */
+    .weather-group-past { border-inline-end: none; order: 1; } /* forecast first on phones */
     .weather-group-next { border-bottom: 1px solid var(--border); }
 }
 

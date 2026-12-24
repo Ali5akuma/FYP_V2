@@ -3,7 +3,9 @@ import tempfile
 from contextlib import asynccontextmanager
 import time
 from sqlalchemy import text
-from fastapi import HTTPException
+from fastapi import Form, HTTPException
+from fastapi.exception_handlers import http_exception_handler
+from starlette.exceptions import HTTPException as AnyHTTPException
 from app.config import settings
 from fastapi import FastAPI, Request, Depends
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
@@ -11,10 +13,11 @@ from fastapi.staticfiles import StaticFiles
 
 from app.database import engine, get_db, prepare_tables
 from app.models import Farm
-from app.auth import get_current_user_optional
+from app.auth import get_current_user_optional, own_settings
+from app.i18n import LANGUAGES
 from app.routers import auth, farms, analysis, insights, settings as settings_page
 from app.services import scheduler
-from app.templating import templates
+from app.templating import remember_language, templates
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")
 
@@ -52,6 +55,29 @@ def home(request: Request, user=Depends(get_current_user_optional), db=Depends(g
         return RedirectResponse("/api/auth/login", status_code=302)
     user_farms = db.query(Farm).filter(Farm.user_id == user.id).all()
     return templates.TemplateResponse("dashboard.html", {"request": request, "user": user, "farms": user_farms})
+
+
+@app.post("/language")
+def choose_language(language: str = Form(...), back: str = Form("/"), user=Depends(get_current_user_optional), db=Depends(get_db)):
+    if language not in LANGUAGES:
+        raise HTTPException(400, "Unknown option")
+    if user:
+        own_settings(user).language = language
+        db.commit()
+    # Only to a page of this site: browsers read // and /\\ as another site.
+    response = RedirectResponse(back if back.startswith("/") and back[1:2] not in ("/", "\\") else "/", status_code=303)
+    remember_language(response, language)
+    return response
+
+
+@app.exception_handler(AnyHTTPException)
+async def show_error(request: Request, exc: AnyHTTPException):
+    """A readable page for people. Scripts still get JSON."""
+    if "text/html" not in request.headers.get("accept", ""):
+        return await http_exception_handler(request, exc)
+    message = {401: "Please sign in first.", 404: exc.detail if exc.detail != "Not Found" else "This page does not exist."}.get(exc.status_code, exc.detail)
+    return templates.TemplateResponse("error.html", {"request": request, "message": message, "status": exc.status_code},
+                                      status_code=exc.status_code, headers=exc.headers)
 
 
 @app.get("/sw.js", include_in_schema=False)

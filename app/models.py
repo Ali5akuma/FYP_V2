@@ -31,7 +31,7 @@ class UserSettings(Base):
     """Kept apart from users, so adding it needs no change to existing tables."""
     __tablename__ = "user_settings"
     DEFAULTS = dict(full_name="", temp_unit="C", area_unit="ha", time_format="24", alerts_on=True, alert_level="normal",
-                    map_base="sat", home_province="", usual_crop="", session_version=0)
+                    map_base="sat", home_province="", usual_crop="", session_version=0, language="")
     user_id = Column(Integer, ForeignKey("users.id"), primary_key=True)
     full_name = Column(String(80), nullable=False)
     temp_unit = Column(String(1), nullable=False)  # C or F
@@ -44,6 +44,7 @@ class UserSettings(Base):
     home_province = Column(String(40), nullable=False)
     usual_crop = Column(String(20), nullable=False)
     session_version = Column(Integer, nullable=False)  # raised to sign out every other device
+    language = Column(String(5), nullable=False, server_default="")  # a key of i18n.LANGUAGES, empty until chosen
 
 
 class Farm(Base):

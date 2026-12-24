@@ -237,6 +237,9 @@ def test_changing_alert_settings_does_not_bring_up_old_stress(db, client):
     farm = stressed_field(db, [0, 0, 0.12, 0.12])
     client.post("/settings/preferences", data={**PREFERENCES, "alert_level": "early"})
     db.expire_all()
+    # The clock can give both the same time: then the picture still counts as the older one.
+    user(db).settings.alerts_from = max(image.observation.created_at for image in db.get(Farm, farm.id).images)
+    db.commit()
     alerts.record(db, db.get(Farm, farm.id))
     db.commit()
     assert db.query(Alert).count() == 0

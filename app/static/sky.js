@@ -24,13 +24,13 @@
     const node = (tag, className, text) => {
         const n = document.createElement(tag);
         if (className) n.className = className;
-        if (text !== undefined) n.textContent = text;
+        if (text !== undefined) n.textContent = t(text);
         return n;
     };
     const draw = (parent, tag, attrs, text) => {
         const n = document.createElementNS('http://www.w3.org/2000/svg', tag);
         Object.keys(attrs).forEach(k => n.setAttribute(k, attrs[k]));
-        if (text !== undefined) n.textContent = text;
+        if (text !== undefined) n.textContent = chartText(text);
         return parent.appendChild(n);
     };
     const span = seconds => {
@@ -44,8 +44,8 @@
         const clock = at => Units.clock(field(at).toISOString().slice(11, 16));
         const date = at => field(at).toISOString().slice(0, 10);
         const events = kind => sky.events.filter(e => e.kind === kind).map(e => e.at);
-        const next = (kind, at) => events(kind).find(t => t > at);
-        const last = (kind, at) => events(kind).filter(t => t <= at).pop();
+        const next = (kind, at) => events(kind).find(e => e > at);
+        const last = (kind, at) => events(kind).filter(e => e <= at).pop();
 
         function place(body, at) {
             const track = sky[body];
@@ -90,21 +90,21 @@
 
         function storyFor(at, m) {
             const sun = place('sun', at), moon = place('moon', at);
-            if (m.phase === 'dawn') return 'The sun rises in ' + span(m.from - at) + '.';
-            if (m.phase === 'dusk') return 'The sun set ' + span(at - m.to) + ' ago. It will soon be dark.';
+            if (m.phase === 'dawn') return t('The sun rises in ' + span(m.from - at) + '.');
+            if (m.phase === 'dusk') return t('The sun set ' + span(at - m.to) + ' ago. It will soon be dark.');
             if (m.phase !== 'night') {
-                return 'The sun is ' + Math.max(0, Math.round(sun.height)) + '° high in the ' + sun.side + '. Sunset in ' + span(m.to - at) + '.';
+                return t('The sun is ' + Math.max(0, Math.round(sun.height)) + '° high in the ' + sun.side + '.') + ' ' + t('Sunset in ' + span(m.to - at) + '.');
             }
-            const sunrise = ' Sunrise in ' + span(m.to - at) + '.';
+            const sunrise = ' ' + t('Sunrise in ' + span(m.to - at) + '.');
             if (moon.height > HORIZON) {
-                return 'The moon is ' + Math.max(0, Math.round(moon.height)) + '° high in the ' + moon.side + '.' + sunrise;
+                return t('The moon is ' + Math.max(0, Math.round(moon.height)) + '° high in the ' + moon.side + '.') + sunrise;
             }
             const rise = next('moonrise', at);
-            return (rise && rise < m.to ? 'The moon rises at ' + clock(rise) + '.' : 'The moon is below the horizon.') + sunrise;
+            return t(rise && rise < m.to ? 'The moon rises at ' + clock(rise) + '.' : 'The moon is below the horizon.') + sunrise;
         }
 
         function showFacts(at) {
-            const today = kind => { const t = events(kind).find(e => date(e) === date(at)); return t ? clock(t) : 'None today'; };
+            const today = kind => { const found = events(kind).find(e => date(e) === date(at)); return found ? clock(found) : 'None today'; };
             const rise = events('sunrise').find(e => date(e) === date(at)), set = events('sunset').find(e => date(e) === date(at));
             const row = (name, value, note) => {
                 const cell = node('div');
@@ -201,7 +201,7 @@
             const mark = (at, name, anchor) => {
                 draw(svg, 'line', { x1: x(at), x2: x(at), y1: horizon - 5, y2: horizon + 5, class: 'sky-tick' });
                 const label = draw(svg, 'text', { x: Math.max(14, Math.min(width - 14, x(at) + (anchor === 'end' ? 24 : -24))), y: horizon + 26, class: 'sky-label', 'text-anchor': anchor });
-                label.textContent = name;
+                label.textContent = t(name);
                 draw(svg, 'text', { x: label.getAttribute('x'), y: horizon + 44, class: 'sky-label sky-label-time', 'text-anchor': anchor }, clock(at));
             };
             mark(m.from, m.body === 'sun' ? 'Sunrise' : 'Sunset', 'start');
@@ -215,7 +215,7 @@
                 const spot = `translate(${x(at).toFixed(1)} ${y(at).toFixed(1)})`;
                 body.setAttribute('transform', spot);
                 glow.setAttribute('transform', spot);
-                past.setAttribute('points', line(steps.filter(t => t < at).concat(at)));
+                past.setAttribute('points', line(steps.filter(s => s < at).concat(at)));
                 pin.setAttribute('transform', `translate(${x(at).toFixed(1)} 0)`);
                 // Leave room for the labels at both ends.
                 pin.lastChild.setAttribute('visibility', x(at) > 105 && x(at) < width - 105 ? 'visible' : 'hidden');
@@ -230,8 +230,8 @@
             const key = [m.phase, m.from, width].join();
             if (key !== drawn) { move = paint(m, width); drawn = key; }
             move(at);
-            phaseName.textContent = LOOKS[m.phase].name;
-            time.textContent = clock(at);
+            phaseName.textContent = t(LOOKS[m.phase].name);
+            time.textContent = t(clock(at));
             story.textContent = storyFor(at, m);
             showFacts(at);
         }

@@ -6,12 +6,12 @@ const Units = {
         if (typeof ha !== 'number' || !isFinite(ha)) return '—';
         const marla = ha * 10000 / (272.25 * 0.3048 ** 2);
         const number = v => v.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits });
-        if (PREFS.area === 'acre') return number(marla / 160) + ' acres';
+        if (PREFS.area === 'acre') return t(number(marla / 160) + ' acres');
         if (PREFS.area === 'kanal') {
             const total = Math.round(marla), kanal = Math.floor(total / 20), rest = total % 20;
-            return [kanal && kanal.toLocaleString('en-US') + ' kanal', (rest || !kanal) && rest + ' marla'].filter(Boolean).join(' ');
+            return t([kanal && kanal.toLocaleString('en-US') + ' kanal', (rest || !kanal) && rest + ' marla'].filter(Boolean).join(' '));
         }
-        return number(ha) + ' ha';
+        return t(number(ha) + ' ha');
     },
     // Takes 17:05. With `short`, whole hours lose their minutes: 5 PM.
     clock(at, short) {

@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}New password — Crop Pulse{% endblock %}
+{% block title %}{{ _('New password — Crop Pulse') }}{% endblock %}
 {% block auth_content %}
 <div class="auth-split">
     <section class="auth-visual">
@@ -9,10 +9,9 @@
         </div>
 
         <div class="auth-visual-content">
-            <h1 class="auth-headline">See which parts of your field need attention.</h1>
+            <h1 class="auth-headline">{{ _('See which parts of your field need attention.') }}</h1>
             <p class="auth-desc">
-                Crop Pulse checks satellite pictures of your field, finds weak or dry spots early,
-                and shows you where to walk first.
+                {{ _('Crop Pulse checks satellite pictures of your field, finds weak or dry spots early, and shows you where to walk first.') }}
             </p>
         </div>
 
@@ -21,20 +20,21 @@
 
     <section class="auth-form-pane">
         <div class="auth-card">
-            <h2 class="auth-card-title">Choose a new password</h2>
+            {% include "_language.html" %}
+            <h2 class="auth-card-title">{{ _('Choose a new password') }}</h2>
             {% if not valid %}
-            <div class="alert alert-error" role="alert">This link is no longer valid. It works once, for 30 minutes.</div>
-            <div class="auth-switch"><a href="/api/auth/forgot">Ask for a new link</a></div>
+            <div class="alert alert-error" role="alert">{{ _('This link is no longer valid. It works once, for 30 minutes.') }}</div>
+            <div class="auth-switch"><a href="/api/auth/forgot">{{ _('Ask for a new link') }}</a></div>
             {% else %}
-            <p class="auth-card-sub">This also signs you out on every other device.</p>
-            {% if error %}<div class="alert alert-error" role="alert">{{ error }}</div>{% endif %}
+            <p class="auth-card-sub">{{ _('This also signs you out on every other device.') }}</p>
+            {% if error %}<div class="alert alert-error" role="alert">{{ _(error) }}</div>{% endif %}
             <form method="post" action="/api/auth/reset">
                 <input type="hidden" name="token" value="{{ token }}">
-                <div class="form-group"><label class="form-label" for="new_password">New password (at least {{ min_password }} characters)</label>
+                <div class="form-group"><label class="form-label" for="new_password">{{ _('New password (at least {n} characters)', n=min_password) }}</label>
                     <input class="form-input" type="password" name="new_password" id="new_password" minlength="{{ min_password }}" autocomplete="new-password" required autofocus></div>
-                <div class="form-group"><label class="form-label" for="repeat_password">New password again</label>
+                <div class="form-group"><label class="form-label" for="repeat_password">{{ _('New password again') }}</label>
                     <input class="form-input" type="password" name="repeat_password" id="repeat_password" minlength="{{ min_password }}" autocomplete="new-password" required></div>
-                <button class="btn btn-primary btn-lg btn-block">Save password</button>
+                <button class="btn btn-primary btn-lg btn-block">{{ _('Save password') }}</button>
             </form>
             {% endif %}
         </div>

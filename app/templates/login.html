@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Sign In — Crop Pulse{% endblock %}
+{% block title %}{{ _('Sign In — Crop Pulse') }}{% endblock %}
 {% block auth_content %}
 <div class="auth-split">
     <section class="auth-visual">
@@ -9,10 +9,9 @@
         </div>
 
         <div class="auth-visual-content">
-            <h1 class="auth-headline">See which parts of your field need attention.</h1>
+            <h1 class="auth-headline">{{ _('See which parts of your field need attention.') }}</h1>
             <p class="auth-desc">
-                Crop Pulse checks satellite pictures of your field, finds weak or dry spots early,
-                and shows you where to walk first.
+                {{ _('Crop Pulse checks satellite pictures of your field, finds weak or dry spots early, and shows you where to walk first.') }}
             </p>
         </div>
 
@@ -21,23 +20,24 @@
 
     <section class="auth-form-pane">
         <div class="auth-card">
-            <h2 class="auth-card-title">Sign in</h2>
-            <p class="auth-card-sub">Welcome back. Your fields are waiting.</p>
+            {% include "_language.html" %}
+            <h2 class="auth-card-title">{{ _('Sign in') }}</h2>
+            <p class="auth-card-sub">{{ _('Welcome back. Your fields are waiting.') }}</p>
 
             {% if error %}
-            <div class="alert alert-error">{{ error }}</div>
+            <div class="alert alert-error">{{ _(error) }}</div>
             {% endif %}
 
             <form method="post" action="/api/auth/login">
                 <div class="form-group">
-                    <label class="form-label" for="username">Username</label>
-                    <input class="form-input" type="text" name="username" id="username" autocomplete="username" required autofocus placeholder="Enter your username">
+                    <label class="form-label" for="username">{{ _('Username') }}</label>
+                    <input class="form-input" type="text" name="username" id="username" autocomplete="username" required autofocus placeholder="{{ _('Enter your username') }}">
                 </div>
                 <div class="form-group">
-                    <label class="form-label" for="password">Password</label>
+                    <label class="form-label" for="password">{{ _('Password') }}</label>
                     <div class="password-wrap">
-                        <input class="form-input" type="password" name="password" id="password" autocomplete="current-password" required placeholder="••••••••" style="padding-right:2.4rem;">
-                        <button type="button" class="password-toggle" onclick="togglePass('password')" aria-label="Show password">
+                        <input class="form-input" type="password" name="password" id="password" autocomplete="current-password" required placeholder="••••••••" style="padding-inline-end:2.4rem;">
+                        <button type="button" class="password-toggle" onclick="togglePass('password')" aria-label="{{ _('Show password') }}">
                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                 <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
                                 <circle cx="12" cy="12" r="3"></circle>
@@ -46,13 +46,13 @@
                     </div>
                 </div>
                 <button type="submit" class="btn btn-primary btn-lg btn-block" style="margin-top:0.5rem;">
-                    Sign In
+                    {{ _('Sign In') }}
                 </button>
             </form>
 
-            <div class="auth-switch" style="border:0; padding-bottom:0;"><a href="/api/auth/forgot">Forgot your password?</a></div>
+            <div class="auth-switch" style="border:0; padding-bottom:0;"><a href="/api/auth/forgot">{{ _('Forgot your password?') }}</a></div>
             <div class="auth-switch">
-                New to Crop Pulse? <a href="/api/auth/register">Create an account</a>
+                {{ _('New to Crop Pulse?') }} <a href="/api/auth/register">{{ _('Create an account') }}</a>
             </div>
         </div>
     </section>

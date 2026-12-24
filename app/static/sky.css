@@ -6,7 +6,7 @@
 .sky-temp { font-size: 3.3rem; font-weight: 300; line-height: 1; letter-spacing: -0.04em; }
 .sky-condition { margin-top: 0.35rem; font-size: 1rem; font-weight: 600; }
 .sky-feels { font-size: 0.86rem; }
-.sky-when { text-align: right; }
+.sky-when { text-align: end; }
 .sky-phase { font-size: 1.3rem; font-weight: 650; }
 .sky-clock { font-size: 0.95rem; font-variant-numeric: tabular-nums; }
 /* On the land, between the sunrise and sunset labels. */

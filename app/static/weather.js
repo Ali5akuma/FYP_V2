@@ -44,7 +44,7 @@
     function el(tag, className, text) {
         const node = document.createElement(tag);
         if (className) node.className = className;
-        if (text !== undefined) node.textContent = text;
+        if (text !== undefined) node.textContent = t(text);
         return node;
     }
 
@@ -117,7 +117,7 @@
         read.setAttribute('role', 'status');
         frame.tabIndex = 0;
         frame.setAttribute('role', 'group');
-        frame.setAttribute('aria-label', 'Chart of humidity for the next 24 hours. Use the left and right arrow keys to read each hour.');
+        frame.setAttribute('aria-label', t('Chart of humidity for the next 24 hours. Use the left and right arrow keys to read each hour.'));
         const left = 42, right = 10, top = 10, bottom = 112;
         let x = null, dot = null, chosen = 0;
         const y = v => bottom - v / 100 * (bottom - top);
@@ -128,7 +128,7 @@
             const h = hours[chosen];
             dot.setAttribute('cx', x(chosen));
             dot.setAttribute('cy', y(h.humidity));
-            read.textContent = (chosen ? Units.clock(h.at) : 'This hour') + ': ' + percent(h.humidity) + ' humidity, ' + degrees(h.temp);
+            read.textContent = t('{time}: {n}% humidity, {temp}', { time: chosen ? Units.clock(h.at) : t('This hour'), n: whole(h.humidity), temp: degrees(h.temp) });
         }
 
         function paint() {
@@ -173,8 +173,8 @@
         const list = el('ul', 'weather-notes');
         notes.forEach(note => {
             const text = el('span');
-            if (note.level === 'warning') add(text, el('strong', '', 'Take care: '));
-            text.appendChild(document.createTextNode(Units.tempText(note.text)));
+            if (note.level === 'warning') add(text, el('strong', '', t('Take care:') + ' '));
+            text.appendChild(document.createTextNode(t(Units.tempText(note.text))));
             add(list, add(el('li', 'weather-note weather-note-' + note.level), icon(note.icon), text));
         });
         return add(el('div', 'weather-section'),
@@ -189,8 +189,8 @@
 
     function renderDay(d) {
         let rainText = rain(d.rain_mm);
-        if (has(d.rain_chance)) rainText += ' (' + percent(d.rain_chance) + ' chance)';
-        const detail = (label, value) => add(el('span'), el('span', 'weather-day-key', label + ' '), el('span', '', value));
+        if (has(d.rain_chance)) rainText = t('{rain} ({n}% chance)', { rain: t(rainText), n: whole(d.rain_chance) });
+        const detail = (label, value) => add(el('span'), el('span', 'weather-day-key', t(label) + ' '), el('span', '', value));
         return add(el('li', 'weather-day'),
             icon(d.icon),
             add(el('div', 'weather-day-main'),
@@ -227,7 +227,7 @@
     function svg(tag, attrs, text) {
         const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
         Object.keys(attrs).forEach(k => node.setAttribute(k, attrs[k]));
-        if (text !== undefined) node.textContent = text;
+        if (text !== undefined) node.textContent = chartText(text);
         return node;
     }
 
@@ -240,8 +240,7 @@
         const frame = el('div', 'weather-chart');
         frame.tabIndex = 0;
         frame.setAttribute('role', 'group');
-        frame.setAttribute('aria-label', 'Chart of daily temperature and rainfall for the past 7 days, today and the 7-day forecast. ' +
-            'Use the left and right arrow keys to read each day. The same values are listed below.');
+        frame.setAttribute('aria-label', t('Chart of daily temperature and rainfall for the past 7 days, today and the 7-day forecast. Use the left and right arrow keys to read each day. The same values are listed below.'));
         const canvas = el('div');
         const tip = el('div', 'weather-tip');
         tip.setAttribute('role', 'status');
@@ -438,7 +437,7 @@
             const wasOpen = body.querySelector('.weather-daily[open]');
             body.replaceChildren(...parts);
             if (wasOpen) body.querySelector('.weather-daily').open = true;
-            updated.textContent = 'Updated ' + Units.clock(data.updated) + ' (field time)';
+            updated.textContent = t('Updated {time} (field time)', { time: Units.clock(data.updated) });
             updated.hidden = false;
         } catch (err) {
             console.warn('Weather panel:', err.name, err.message);
@@ -452,14 +451,14 @@
     // --- Location, worked out from the farmer's boundary ---------------------
     async function loadPlace() {
         const show = (id, text) => { document.getElementById(id).textContent = text; };
-        const unknown = 'Not available';
+        const unknown = t('Not available');
         try {
             const resp = await fetch(panel.dataset.placeUrl, { headers: { Accept: 'application/json' } });
             if (!resp.ok) throw new Error('HTTP ' + resp.status);
             const p = await resp.json();
             let nearest = p.nearest.join(', ');
-            if (nearest && has(p.nearest_km)) nearest += ' (about ' + (p.nearest_km < 1 ? 'under 1' : whole(p.nearest_km)) + ' km away)';
-            show('place-province', [p.province, p.country].filter(Boolean).join(', ') || unknown);
+            if (nearest && has(p.nearest_km)) nearest += ' ' + (p.nearest_km < 1 ? t('(under 1 km away)') : t('(about {n} km away)', { n: whole(p.nearest_km) }));
+            show('place-province', [p.province, p.country].filter(Boolean).map(name => t(name)).join(', ') || unknown);
             show('place-city', p.city || unknown);
             show('place-nearest', [nearest, p.tehsil].filter(Boolean).join(' · ') || unknown);
         } catch (err) {

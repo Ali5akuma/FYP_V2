@@ -13,13 +13,13 @@
         weak: { name: 'Weak area', format: share, low: 0, high: 1, ticks: [0, 0.25, 0.5, 0.75, 1] }
     };
     const day = text => Date.parse(text + 'T00:00:00Z') / 86400000;
-    const label = text => new Date(text + 'T00:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+    const label = text => t(new Date(text + 'T00:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }));
     let measure = 'greenness', points = [], x = null, y = null, chosen = null, cross = null, touch = false;
 
     const node = (parent, tag, attrs, text) => {
         const n = document.createElementNS('http://www.w3.org/2000/svg', tag);
         Object.keys(attrs).forEach(k => n.setAttribute(k, attrs[k]));
-        if (text !== undefined) n.textContent = text;
+        if (text !== undefined) n.textContent = chartText(text);
         return parent.appendChild(n);
     };
 
@@ -33,7 +33,7 @@
         canvas.replaceChildren(svg);
         chosen = null;
         tip.hidden = true;
-        if (!points.length) { words.textContent = 'There is no reading for this yet.'; return; }
+        if (!points.length) { words.textContent = t('There is no reading for this yet.'); return; }
         const first = day(points[0].date), last = Math.max(day(points[points.length - 1].date), first + 1);
         x = p => left + (day(p.date) - first) / (last - first) * (width - left - right);
         y = v => bottom - (Math.max(m.low, Math.min(m.high, v)) - m.low) / (m.high - m.low) * (bottom - top);
@@ -66,8 +66,9 @@
 
         const same = points.filter(p => p.before_planting === end.before_planting), prior = same[same.length - 2];
         words.textContent = prior
-            ? `${m.name} was ${m.format(prior[measure])} on ${label(prior.date)} and ${m.format(end[measure])} on ${label(end.date)}.`
-            : `${m.name} was ${m.format(end[measure])} on ${label(end.date)}.`;
+            ? t('{what} was {value} on {date} and {value2} on {date2}.', {
+                what: t(m.name), value: m.format(prior[measure]), date: label(prior.date), value2: m.format(end[measure]), date2: label(end.date) })
+            : t('{what} was {value} on {date}.', { what: t(m.name), value: m.format(end[measure]), date: label(end.date) });
     }
 
     function choose(i) {
@@ -77,9 +78,9 @@
         cross.setAttribute('x1', x(p));
         cross.setAttribute('x2', x(p));
         cross.setAttribute('visibility', 'visible');
-        const line = (tag, text) => { const n = document.createElement(tag); n.textContent = text; return n; };
+        const line = (tag, text) => { const n = document.createElement(tag); n.textContent = t(text); return n; };
         tip.replaceChildren(line('strong', MEASURES[measure].format(p[measure])),
-            line('span', label(p.date) + (p.before_planting ? ' · before planting' : '')), line('span', touch ? 'Tap again to open' : 'Click to open'));
+            line('span', label(p.date) + (p.before_planting ? ' · ' + t('before planting') : '')), line('span', touch ? 'Tap again to open' : 'Click to open'));
         tip.hidden = false;
         const beside = x(p) + 12;
         tip.style.left = (beside + tip.offsetWidth > frame.clientWidth ? x(p) - 12 - tip.offsetWidth : beside) + 'px';

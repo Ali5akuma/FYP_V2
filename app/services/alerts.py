@@ -5,10 +5,12 @@ import smtplib
 import ssl
 from datetime import datetime, timedelta
 from email.message import EmailMessage
+from functools import partial
 
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
+from app import i18n
 from app.config import settings
 from app.models import Alert, Farm, FieldImage
 from app.services import pipeline
@@ -57,7 +59,7 @@ def record(db: Session, farm: Farm) -> None:
         return
     image, kind = event
     # Changing the alert settings must not send e-mails about older pictures.
-    if prefs.alerts_from and image.observation.created_at < prefs.alerts_from:
+    if prefs.alerts_from and image.observation.created_at <= prefs.alerts_from:
         return
     if db.query(Alert).filter_by(farm_id=farm.id, image_date=image.image_date).first():
         return
@@ -107,27 +109,28 @@ def send_pending(db: Session) -> None:
 def compose(alert: Alert) -> EmailMessage:
     farm = alert.farm
     name = " ".join(farm.name.split())  # no line breaks in the subject
-    day = f"{alert.image_date.day} {alert.image_date:%b %Y}"
-    change = "has appeared" if alert.kind == "NEW" else "has got worse"
+    say = partial(i18n.translate, language=farm.owner.prefs.language)
+    day = say(f"{alert.image_date.day} {alert.image_date:%b %Y}")
+    new = alert.kind == "NEW"
     lines = [
-        f"Hello {farm.owner.display_name},",
+        say("Hello {name},", name=farm.owner.display_name),
         "",
-        f"Crop stress {change} in {name}.",
+        say("Crop stress has appeared in {field}." if new else "Crop stress has got worse in {field}.", field=name),
         "",
-        f"In the satellite picture from {day}, about {alert.stressed_share * 100:.0f}% of the field "
-        f"looks weaker or drier than expected.",
+        say("In the satellite picture from {date}, about {n}% of the field looks weaker or drier than expected.",
+            date=day, n=f"{alert.stressed_share * 100:.0f}"),
         "",
-        "What to do: walk to the weak spots first and compare the plants with a healthy part of the field. "
-        "Check that water is reaching them.",
+        say("What to do: walk to the weak spots first and compare the plants with a healthy part of the field. "
+            "Check that water is reaching them."),
         "",
-        "If the crop is ripening or you have just harvested, this change is normal.",
+        say("If the crop is ripening or you have just harvested, this change is normal."),
     ]
     if settings.PUBLIC_URL:
-        lines += ["", f"See the spots on the map: {settings.PUBLIC_URL.rstrip('/')}/farms/{farm.id}"]
-    lines += ["", "Crop Pulse checks this field every day and writes only when something changes. "
-                  "You can change or switch off these e-mails under Settings. This is an automatic estimate from satellite pictures, not a diagnosis."]
+        lines += ["", say("See the spots on the map: {link}", link=f"{settings.PUBLIC_URL.rstrip('/')}/farms/{farm.id}")]
+    lines += ["", say("Crop Pulse checks this field every day and writes only when something changes. "
+                      "You can change or switch off these e-mails under Settings. This is an automatic estimate from satellite pictures, not a diagnosis.")]
     message = EmailMessage()
-    message["Subject"] = f"Crop stress {change}: {name}"
+    message["Subject"] = say("Crop stress has appeared: {field}" if new else "Crop stress has got worse: {field}", field=name)
     message["From"] = settings.SMTP_FROM or settings.SMTP_USER
     message["To"] = farm.owner.email.strip()
     message.set_content("\n".join(lines))
@@ -136,11 +139,14 @@ def compose(alert: Alert) -> EmailMessage:
 
 def compose_reset(user, link: str, minutes: int) -> EmailMessage:
     message = EmailMessage()
-    message["Subject"] = "Choose a new Crop Pulse password"
+    say = partial(i18n.translate, language=user.prefs.language)
+    message["Subject"] = say("Choose a new Crop Pulse password")
     message["From"] = settings.SMTP_FROM or settings.SMTP_USER
     message["To"] = user.email.strip()
-    message.set_content(f"Hello {user.display_name},\n\nOpen this link within {minutes} minutes to choose a new password:\n\n{link}\n\n"
-                        f"Your username is {user.username}. If you did not ask for this, ignore this e-mail: nothing has changed.")
+    message.set_content("\n\n".join([
+        say("Hello {name},", name=user.display_name),
+        say("Open this link within {n} minutes to choose a new password:", n=minutes), link,
+        say("Your username is {username}. If you did not ask for this, ignore this e-mail: nothing has changed.", username=user.username)]))
     return message
 
 

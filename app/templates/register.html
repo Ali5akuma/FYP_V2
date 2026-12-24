@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Create Account — Crop Pulse{% endblock %}
+{% block title %}{{ _('Create Account — Crop Pulse') }}{% endblock %}
 {% block auth_content %}
 <div class="auth-split">
     <section class="auth-visual">
@@ -9,10 +9,9 @@
         </div>
 
         <div class="auth-visual-content">
-            <h1 class="auth-headline">Draw your field once. Check it any time.</h1>
+            <h1 class="auth-headline">{{ _('Draw your field once. Check it any time.') }}</h1>
             <p class="auth-desc">
-                Mark your field on the map and Crop Pulse will show its crop health and the local weather
-                in plain words.
+                {{ _('Mark your field on the map and Crop Pulse will show its crop health and the local weather in plain words.') }}
             </p>
         </div>
 
@@ -21,27 +20,28 @@
 
     <section class="auth-form-pane">
         <div class="auth-card">
-            <h2 class="auth-card-title">Create account</h2>
-            <p class="auth-card-sub">It takes a name, an email and a password.</p>
+            {% include "_language.html" %}
+            <h2 class="auth-card-title">{{ _('Create account') }}</h2>
+            <p class="auth-card-sub">{{ _('It takes a name, an email and a password.') }}</p>
 
             {% if error %}
-            <div class="alert alert-error">{{ error }}</div>
+            <div class="alert alert-error">{{ _(error) }}</div>
             {% endif %}
 
             <form method="post" action="/api/auth/register" autocomplete="off">
                 <div class="form-group">
-                    <label class="form-label" for="username">Username</label>
-                    <input class="form-input" type="text" name="username" id="username" required autofocus placeholder="Choose a username">
+                    <label class="form-label" for="username">{{ _('Username') }}</label>
+                    <input class="form-input" type="text" name="username" id="username" required autofocus placeholder="{{ _('Choose a username') }}">
                 </div>
                 <div class="form-group">
-                    <label class="form-label" for="email">Email address</label>
+                    <label class="form-label" for="email">{{ _('Email address') }}</label>
                     <input class="form-input" type="email" name="email" id="email" required placeholder="you@example.com">
                 </div>
                 <div class="form-group">
-                    <label class="form-label" for="password">Password</label>
+                    <label class="form-label" for="password">{{ _('Password') }}</label>
                     <div class="password-wrap">
-                        <input class="form-input" type="password" name="password" id="password" required minlength="6" placeholder="Minimum 6 characters" style="padding-right:2.4rem;">
-                        <button type="button" class="password-toggle" onclick="togglePass('password')" aria-label="Show password">
+                        <input class="form-input" type="password" name="password" id="password" required minlength="6" placeholder="{{ _('Minimum 6 characters') }}" style="padding-inline-end:2.4rem;">
+                        <button type="button" class="password-toggle" onclick="togglePass('password')" aria-label="{{ _('Show password') }}">
                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                 <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
                                 <circle cx="12" cy="12" r="3"></circle>
@@ -50,12 +50,12 @@
                     </div>
                 </div>
                 <button type="submit" class="btn btn-primary btn-lg btn-block" style="margin-top:0.5rem;">
-                    Create Account
+                    {{ _('Create Account') }}
                 </button>
             </form>
 
             <div class="auth-switch">
-                Already have an account? <a href="/api/auth/login">Sign in</a>
+                {{ _('Already have an account?') }} <a href="/api/auth/login">{{ _('Sign in') }}</a>
             </div>
         </div>
     </section>

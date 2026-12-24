@@ -111,11 +111,11 @@ a:hover { color: var(--accent-hover); }
 .sidebar {
     position: fixed;
     top: 0;
-    left: 0;
+    inset-inline-start: 0;
     bottom: 0;
     width: var(--rail-width);
     background: var(--bg-rail);
-    border-right: 1px solid var(--border);
+    border-inline-end: 1px solid var(--border);
     display: flex;
     flex-direction: column;
     padding: 1.25rem 0.9rem;
@@ -269,7 +269,7 @@ a:hover { color: var(--accent-hover); }
 
 /* Main Canvas */
 .main-wrapper {
-    margin-left: var(--rail-width);
+    margin-inline-start: var(--rail-width);
     flex: 1;
     min-width: 0;
     display: flex;
@@ -546,14 +546,14 @@ a:hover { color: var(--accent-hover); }
 
 .kpi-cell {
     padding: 1.05rem 1.25rem;
-    border-right: 1px solid var(--border);
+    border-inline-end: 1px solid var(--border);
     display: flex;
     flex-direction: column;
     gap: 0.3rem;
 }
 
 .kpi-cell:last-child {
-    border-right: none;
+    border-inline-end: none;
 }
 
 .kpi-label {
@@ -653,7 +653,7 @@ table.data-table {
 }
 
 table.data-table th {
-    text-align: left;
+    text-align: start;
     padding: 0.7rem 1rem;
     font-size: 0.8rem;
     font-weight: 600;
@@ -773,7 +773,7 @@ table.data-table tbody tr.selected-row {
 
 .search-wrap svg {
     position: absolute;
-    left: 0.65rem;
+    inset-inline-start: 0.65rem;
     width: 14px;
     height: 14px;
     color: var(--ink-muted);
@@ -786,7 +786,7 @@ table.data-table tbody tr.selected-row {
 
 .password-toggle {
     position: absolute;
-    right: 0.55rem;
+    inset-inline-end: 0.55rem;
     top: 50%;
     transform: translateY(-50%);
     background: transparent;
@@ -1136,7 +1136,7 @@ table.data-table tbody tr.selected-row {
         display: block;
     }
     .main-wrapper {
-        margin-left: 0;
+        margin-inline-start: 0;
     }
     .mobile-topbar {
         display: flex;
@@ -1154,7 +1154,7 @@ table.data-table tbody tr.selected-row {
         grid-template-columns: 1fr;
     }
     .kpi-cell {
-        border-right: none;
+        border-inline-end: none;
         border-bottom: 1px solid var(--border);
     }
     .kpi-cell:last-child {
@@ -1421,14 +1421,14 @@ table.data-table tbody tr.selected-row {
 
 .summary-list li {
     position: relative;
-    padding-left: 0.9rem;
+    padding-inline-start: 0.9rem;
     line-height: 1.45;
 }
 
 .summary-list li::before {
     content: "";
     position: absolute;
-    left: 0;
+    inset-inline-start: 0;
     top: 0.52em;
     width: 5px;
     height: 5px;
@@ -1509,3 +1509,27 @@ table.data-table tbody tr.selected-row {
         height: 380px;
     }
 }
+
+/* Choosing the language */
+.language-switch { margin-top: auto; padding: 1rem 0.35rem 0.8rem; }
+.language-switch + .rail-footer { margin-top: 0; }
+.auth-card .language-switch { margin-top: 0; padding: 0; margin-bottom: 1rem; text-align: end; }
+.language-switch button { padding: 0.35rem 0.7rem; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: transparent; color: var(--ink-primary); font-family: inherit; font-size: 0.95rem; cursor: pointer; }
+.language-switch button:hover { background: var(--bg-subtle); }
+.language-choice { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+[lang="ur"] { font-family: 'Noto Naskh Arabic', 'Urdu Typesetting', 'Segoe UI', Tahoma, sans-serif; }
+
+/* Urdu: joined letters must not be spread or squeezed, and need taller lines than Latin ones. */
+html[lang="ur"] { --font-sans: 'Plus Jakarta Sans', 'Noto Naskh Arabic', 'Urdu Typesetting', 'Segoe UI', Tahoma, sans-serif; }
+html[lang="ur"] * { letter-spacing: 0 !important; }
+html[lang="ur"], html[lang="ur"] body { font-size: 16.5px; line-height: 1.75; }
+td.mono { white-space: nowrap; }
+html[lang="ur"] :is(h1, h2, h3, .page-title, .health-headline, .surface-title, .auth-headline) { line-height: 1.6; }
+/* Maps and charts keep running from left to right, like the numbers on them. */
+[dir="rtl"] :is(svg, .leaflet-container, .maplibregl-map, .map-3d-frame, .mono:not([dir]), input[type="email"], input[type="password"], input[type="date"]) { direction: ltr; }
+[dir="rtl"] :is(.leaflet-popup-content, .leaflet-tooltip, .map-3d-hint) { direction: rtl; text-align: right; }
+[dir="rtl"] :is(td.mono, input[type="email"], input[type="password"]) { text-align: right; }
+/* The eye button stays on the left of the password. */
+[dir="rtl"] input[type="password"] { padding-inline: 2.4rem 0.9rem !important; }
+[dir="rtl"] .signout-btn svg { transform: scaleX(-1); }
+@media (max-width: 860px) { [dir="rtl"] .sidebar:not(.open) { transform: translateX(100%); } }

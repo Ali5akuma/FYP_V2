@@ -9,9 +9,10 @@ from app.config import settings
 from app.database import get_db
 from app.models import User
 from app.services import alerts, attempts
-from app.templating import templates
+from app.i18n import LANGUAGES
+from app.templating import remember_language, templates
 from app.auth import (MIN_PASSWORD, RESET_MINUTES, hash_password, verify_password, session_token,
-                      get_current_user_optional, replace_password, reset_token, user_for_reset)
+                      get_current_user_optional, own_settings, replace_password, reset_token, user_for_reset)
 
 logger = logging.getLogger(__name__)
 
@@ -26,6 +27,16 @@ def address_of(request: Request) -> str:
 def set_session_cookie(response, user: User) -> None:
     response.set_cookie("access_token", session_token(user), httponly=True, secure=settings.COOKIE_SECURE,
                         samesite="lax", max_age=86400, path="/")
+
+
+def keep_language(request: Request, response, user: User, db: Session) -> None:
+    """The account's language wins. An account without one takes the choice made on the sign-in page."""
+    chosen = request.cookies.get("lang")
+    if user.prefs.language:
+        remember_language(response, user.prefs.language)
+    elif chosen in LANGUAGES:
+        own_settings(user).language = chosen
+        db.commit()
 
 
 @router.get("/register", response_class=HTMLResponse)
@@ -59,6 +70,7 @@ def register(
     db.refresh(user)
     response = RedirectResponse("/", status_code=302)
     set_session_cookie(response, user)
+    keep_language(request, response, user, db)
     return response
 
 
@@ -93,6 +105,7 @@ def login(
     attempts.clear(username)
     response = RedirectResponse("/", status_code=302)
     set_session_cookie(response, user)
+    keep_language(request, response, user, db)
     return response
 
 
@@ -153,6 +166,7 @@ def reset(request: Request, token: str = Form(""), new_password: str = Form(""),
     attempts.clear(user.username)
     response = RedirectResponse("/", status_code=303)
     set_session_cookie(response, user)
+    keep_language(request, response, user, db)
     return response
 
 
