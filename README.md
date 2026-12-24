@@ -46,6 +46,8 @@ Results are displayed on an interactive Leaflet map with:
 
 ### 6. Field Weather
 Each farm page shows where the field is (province, city or district, nearest known place and coordinates, all worked out from the drawn boundary) and the weather there: conditions now, the past 7 days and a 7-day forecast, with a temperature and rainfall chart and a short rule-based farming note.
+
+The panel opens with a live picture of the sky: the sun by day or the moon by night, at its real place on its path, with the part of the day, sunrise, sunset, moonrise, moonset and moon phase. These are calculated from the field's position (`app/services/sky.py`, right to a minute or two on flat land) and need no extra service. A humidity section shows the next 24 hours, the dew point, and a warning when long damp spells could help fungal disease.
 - Data comes from [Open-Meteo](https://open-meteo.com/) (no API key). Its free service is for **non-commercial use only**, and its CC BY 4.0 licence requires the credit link shown on the panel.
 - Past days are weather-model estimates, not station readings.
 - The server sends only the field's approximate location (rounded to about 100 m), and caches replies for 30 minutes.

@@ -55,29 +55,7 @@
 .weather-place-list dt { font-size: 0.74rem; color: var(--ink-secondary); }
 .weather-place-list dd { font-size: 0.88rem; font-weight: 650; overflow-wrap: anywhere; }
 
-/* Right now */
-.weather-now {
-    display: grid;
-    grid-template-columns: minmax(200px, auto) 1fr;
-    gap: 1.25rem 2rem;
-    align-items: center;
-}
-
-.weather-now-main {
-    display: flex;
-    align-items: center;
-    gap: 1rem;
-}
-
-.weather-now-temp {
-    font-size: 2rem;
-    font-weight: 700;
-    letter-spacing: -0.03em;
-    line-height: 1.15;
-}
-
-.weather-now-label { color: var(--ink-secondary); }
-
+/* Right now (the sky scene is in sky.css) */
 .weather-stats {
     display: grid;
     grid-template-columns: repeat(4, 1fr);
@@ -253,7 +231,6 @@
 
 @media (max-width: 1080px) {
     .weather-place-list { grid-template-columns: 1fr 1fr; }
-    .weather-now { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 860px) {

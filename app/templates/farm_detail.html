@@ -2,6 +2,7 @@
 {% block title %}{{ farm.name }} — Crop Pulse{% endblock %}
 {% block head %}
 <link rel="stylesheet" href="/static/weather.css">
+<link rel="stylesheet" href="/static/sky.css">
 <link rel="stylesheet" href="/static/land_check.css">
 {% endblock %}
 {% block content %}
@@ -162,6 +163,7 @@
 {% endblock %}
 
 {% block scripts %}
+<script src="/static/sky.js"></script>
 <script src="/static/weather.js"></script>
 <script src="/static/land_check.js"></script>
 <script>

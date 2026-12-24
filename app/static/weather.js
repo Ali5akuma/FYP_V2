@@ -68,19 +68,105 @@
             add(el('div'), el('div', 'kpi-label', label), el('div', 'weather-stat-value', value)));
     }
 
-    function renderCurrent(now) {
-        const main = add(el('div', 'weather-now-main'),
-            icon(now.icon, 'weather-icon-lg'),
-            add(el('div'),
-                el('div', 'kpi-label', 'Right now'),
-                el('div', 'weather-now-temp', degrees(now.temp)),
-                el('div', 'weather-now-label', now.label)));
+    /* The sky scene carries the temperature; the other readings follow below it. */
+    function renderCurrent(now, sky, today) {
+        const top = add(el('div'),
+            el('div', 'sky-temp', degrees(now.temp)),
+            el('div', 'sky-condition', now.label),
+            el('div', 'sky-feels', 'Feels like ' + degrees(now.feels_like)));
         const stats = add(el('div', 'weather-stats'),
-            stat('heat', 'Feels like', degrees(now.feels_like)),
             stat('rain', 'Rain', now.rain_mm === 0 ? 'None' : rain(now.rain_mm)),
             stat('drop', 'Humidity', percent(now.humidity)),
-            stat('wind', 'Wind', speed(now.wind_kmh)));
-        return add(el('div', 'weather-section weather-now'), main, stats);
+            stat('wind', 'Wind', speed(now.wind_kmh)),
+            stat('heat', 'High / low today', degrees(today.temp_max) + ' / ' + degrees(today.temp_min)));
+        return [...window.fieldSky(sky, now, top), add(el('div', 'weather-section'), stats)];
+    }
+
+    // --- Humidity: now, and hour by hour for the next day --------------------
+    function renderHumidity(data) {
+        const hours = data.hours.filter(h => has(h.humidity));
+        const ring = el('div', 'humid-ring');
+        const round = 2 * Math.PI * 46;
+        const dial = ring.appendChild(svg('svg', { viewBox: '0 0 104 104', 'aria-hidden': 'true' }));
+        dial.appendChild(svg('circle', { cx: 52, cy: 52, r: 46 }));
+        dial.appendChild(svg('circle', { cx: 52, cy: 52, r: 46, class: 'humid-level', transform: 'rotate(-90 52 52)',
+            'stroke-dasharray': (data.now || 0) / 100 * round + ' ' + round }));
+        ring.appendChild(el('strong', '', percent(data.now)));
+
+        const facts = el('div');
+        facts.appendChild(el('div', 'humid-word', data.word || 'Not reported'));
+        const box = add(el('div', 'humid'), add(el('div', 'humid-now'), ring, facts));
+        if (hours.length > 2) {
+            const by = pick => hours.reduce((a, b) => pick(b.humidity, a.humidity) ? b : a);
+            const high = by((a, b) => a > b), low = by((a, b) => a < b);
+            facts.appendChild(el('div', 'humid-facts', 'Highest ' + percent(high.humidity) + ' at ' + high.at));
+            facts.appendChild(el('div', 'humid-facts', 'Lowest ' + percent(low.humidity) + ' at ' + low.at));
+            if (has(hours[0].dew_point)) facts.appendChild(el('div', 'humid-facts', 'Dew forms below ' + degrees(hours[0].dew_point)));
+            box.appendChild(humidityChart(hours));
+        }
+        if (data.note) {
+            box.appendChild(add(el('div', 'weather-note weather-note-' + data.note.level), icon('drop'), el('span', '', data.note.text)));
+        }
+        return add(el('div', 'weather-section'), sectionTitle('Humidity', 'Next 24 hours, forecast'), box);
+    }
+
+    function humidityChart(hours) {
+        const frame = el('div', 'humid-chart');
+        const canvas = frame.appendChild(el('div'));
+        const read = frame.appendChild(el('div', 'humid-read'));
+        read.setAttribute('role', 'status');
+        frame.tabIndex = 0;
+        frame.setAttribute('role', 'group');
+        frame.setAttribute('aria-label', 'Chart of humidity for the next 24 hours. Use the left and right arrow keys to read each hour.');
+        const left = 42, right = 10, top = 10, bottom = 112;
+        let x = null, dot = null, chosen = 0;
+        const y = v => bottom - v / 100 * (bottom - top);
+
+        function choose(i) {
+            if (!x) return;
+            chosen = Math.max(0, Math.min(hours.length - 1, i));
+            const h = hours[chosen];
+            dot.setAttribute('cx', x(chosen));
+            dot.setAttribute('cy', y(h.humidity));
+            read.textContent = (chosen ? h.at : 'This hour') + ': ' + percent(h.humidity) + ' humidity, ' + degrees(h.temp);
+        }
+
+        function paint() {
+            const width = Math.floor(frame.clientWidth);
+            if (!width) return;
+            x = i => left + (width - left - right) * i / (hours.length - 1);
+            const root = svg('svg', { width: width, height: 132, viewBox: '0 0 ' + width + ' 132', 'aria-hidden': 'true' });
+            const put = (tag, attrs, text) => root.appendChild(svg(tag, attrs, text));
+            put('rect', { x: left, y: y(100), width: width - left - right, height: y(90) - y(100), class: 'humid-damp' });
+            [0, 50, 100].forEach(v => {
+                put('line', { x1: left, x2: width - right, y1: y(v), y2: y(v), class: v ? 'wc-grid' : 'wc-axis' });
+                put('text', { x: left - 6, y: y(v) + 4, 'text-anchor': 'end' }, v + '%');
+            });
+            const line = hours.map((h, i) => x(i) + ',' + y(h.humidity)).join(' ');
+            put('polygon', { points: x(0) + ',' + bottom + ' ' + line + ' ' + x(hours.length - 1) + ',' + bottom, class: 'humid-area' });
+            put('polyline', { points: line, class: 'humid-line' });
+            const every = width < 420 ? 6 : 3;
+            hours.forEach((h, i) => {
+                if (i % every === 0) put('text', { x: x(i), y: bottom + 16, 'text-anchor': i ? i === hours.length - 1 ? 'end' : 'middle' : 'start' }, h.at);
+            });
+            dot = put('circle', { r: 5, class: 'humid-dot' });
+            canvas.replaceChildren(root);
+            choose(chosen);
+        }
+
+        const point = e => choose(Math.round((e.clientX - frame.getBoundingClientRect().left - left) / (frame.clientWidth - left - right) * (hours.length - 1)));
+        frame.addEventListener('pointermove', point);
+        frame.addEventListener('pointerdown', point);
+        frame.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') choose(0); });
+        frame.addEventListener('keydown', e => {
+            const move = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+            if (move) { e.preventDefault(); choose(chosen + move); }
+        });
+        let lastWidth = 0;
+        new ResizeObserver(() => {
+            if (frame.clientWidth !== lastWidth) { lastWidth = frame.clientWidth; paint(); }
+        }).observe(frame);
+        return frame;
     }
 
     function renderNotes(notes) {
@@ -321,33 +407,42 @@
         if (canRetry) {
             const retry = el('button', 'btn btn-secondary btn-sm', 'Try again');
             retry.type = 'button';
-            retry.addEventListener('click', load);
+            retry.addEventListener('click', () => load());
             box.appendChild(retry);
         }
         body.replaceChildren(add(el('div', 'weather-section'), box));
     }
 
-    async function load() {
-        body.innerHTML = loadingHTML;
-        body.setAttribute('aria-busy', 'true');
-        updated.hidden = true;
+    const REFRESH_MS = 31 * 60000; // the server keeps a reply for 30 minutes
+    let askedAt = 0;
+
+    /* A quiet load replaces the readings on an open page, and leaves them alone if it fails. */
+    async function load(quiet) {
+        askedAt = Date.now();
+        if (!quiet) {
+            body.innerHTML = loadingHTML;
+            body.setAttribute('aria-busy', 'true');
+            updated.hidden = true;
+        }
         const abort = new AbortController();
         const timer = setTimeout(() => abort.abort(), REQUEST_TIMEOUT_MS);
         try {
             const resp = await fetch(panel.dataset.url, { signal: abort.signal, headers: { Accept: 'application/json' } });
-            if (resp.status === 401) {
+            if (resp.status === 401 && !quiet) {
                 showError('Your session has ended. Please sign in again to see the weather.', false);
                 return;
             }
             if (!resp.ok) throw new Error('HTTP ' + resp.status);
             const data = await resp.json();
-            const parts = [renderCurrent(data.current), renderNotes(data.notes), renderChart(data.days), renderDays(data.days)];
+            const parts = [...renderCurrent(data.current, data.sky, data.days.find(d => d.period === 'today')), renderHumidity(data.humidity), renderNotes(data.notes), renderChart(data.days), renderDays(data.days)];
+            const wasOpen = body.querySelector('.weather-daily[open]');
             body.replaceChildren(...parts);
+            if (wasOpen) body.querySelector('.weather-daily').open = true;
             updated.textContent = 'Updated ' + data.updated + ' (field time)';
             updated.hidden = false;
         } catch (err) {
             console.warn('Weather panel:', err.name, err.message);
-            showError('We could not load the weather right now. The rest of this page still works. Please try again in a few minutes.', true);
+            if (!quiet) showError('We could not load the weather right now. The rest of this page still works. Please try again in a few minutes.', true);
         } finally {
             clearTimeout(timer);
             body.setAttribute('aria-busy', 'false');
@@ -375,4 +470,7 @@
 
     loadPlace();
     load();
+    const refresh = () => { if (!document.hidden && askedAt && Date.now() - askedAt > REFRESH_MS) load(true); };
+    setInterval(refresh, 60000);
+    document.addEventListener('visibilitychange', refresh);
 })();

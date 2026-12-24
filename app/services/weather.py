@@ -12,6 +12,7 @@ import requests
 from shapely.geometry import shape
 
 from app.config import settings
+from app.services.sky import sky
 
 logger = logging.getLogger(__name__)
 
@@ -28,6 +29,8 @@ DAILY_FIELDS = [
     "weather_code", "temperature_2m_max", "temperature_2m_min", "precipitation_sum",
     "precipitation_probability_max", "relative_humidity_2m_mean", "wind_speed_10m_max",
 ]
+HOURLY_FIELDS = ["relative_humidity_2m", "dew_point_2m", "temperature_2m"]
+HOURS_AHEAD = 24
 
 # Simple thresholds behind the farming notes.
 RAIN_MM = 5.0            # a day with enough rain to matter for irrigation
@@ -38,6 +41,10 @@ WET_SPELL_MM = 20.0      # total over the last 3 days
 FROST_C = 2.0            # air temperature; the ground can be colder
 HEAT_C = 40.0
 WINDY_KMH = 25.0
+DAMP_PERCENT = 90        # leaves can stay wet at this humidity
+DAMP_HOURS = 8
+DRY_PERCENT = 25
+HUMIDITY_WORDS = [(30, "Dry"), (60, "Comfortable"), (80, "Humid"), (101, "Very humid")]
 
 # WMO weather codes -> (icon, plain-language label)
 WEATHER_CODES = {
@@ -80,6 +87,7 @@ def get_field_weather(boundary_geojson: dict) -> dict:
     try:
         weather = _build(raw)
         offset = int(raw.get("utc_offset_seconds") or 0)
+        weather["sky"] = sky(*key, datetime.fromisoformat(weather["today"]), offset, datetime.now(timezone.utc))
     except (KeyError, TypeError, ValueError, AttributeError) as exc:
         logger.error("Weather reply unusable: %s", type(exc).__name__)
         raise WeatherUnavailable("unexpected reply") from exc
@@ -105,6 +113,8 @@ def _fetch(lat: float, lon: float) -> dict:
         "longitude": lon,
         "current": ",".join(CURRENT_FIELDS),
         "daily": ",".join(DAILY_FIELDS),
+        "hourly": ",".join(HOURLY_FIELDS),
+        "forecast_hours": HOURS_AHEAD + 1,
         "past_days": PAST_DAYS,
         "forecast_days": NEXT_DAYS + 1,  # the count includes today
         "timezone": "auto",
@@ -169,9 +179,37 @@ def _build(raw: dict) -> dict:
             "wind_kmh": now["wind_speed_10m"],
             "rain_mm": now["precipitation"],
         },
+        "humidity": _humidity(now, raw.get("hourly")),
         "days": days,
         "notes": farming_notes(days),
     }
+
+
+def _humidity(now: dict, hourly) -> dict:
+    """Humidity now and for the next 24 hours. The hours are left out if the provider sends none."""
+    percent = now["relative_humidity_2m"]
+    hours = []
+    if hourly:
+        rows = zip(hourly["time"], *(hourly[name] for name in HOURLY_FIELDS))
+        hours = [{"at": at[11:16], "humidity": humidity, "dew_point": dew, "temp": temp}
+                 for at, humidity, dew, temp in rows if at[:13] >= now["time"][:13]][:HOURS_AHEAD + 1]
+    word = None if percent is None else next(word for limit, word in HUMIDITY_WORDS if percent < limit)
+    return {"now": percent, "word": word, "hours": hours, "note": humidity_note(hours)}
+
+
+def humidity_note(hours: list) -> dict:
+    values = [h["humidity"] for h in hours[:HOURS_AHEAD]]
+    if not values or None in values:
+        return None
+    damp = sum(value >= DAMP_PERCENT for value in values)
+    if damp >= DAMP_HOURS:
+        return {"level": "warning", "text": f"The air stays very damp for about {damp} of the next 24 hours. Leaves can "
+                "stay wet, which helps fungal disease. Look for spots or rust, and avoid watering late in the day."}
+    if min(values) <= DRY_PERCENT:
+        driest = hours[values.index(min(values))]
+        return {"level": "info", "text": f"The air gets dry around {driest['at']} ({driest['humidity']:.0f}%). "
+                "Crops lose water faster then, so check the soil moisture."}
+    return {"level": "info", "text": "No very damp or very dry spell is expected in the next 24 hours."}
 
 
 def _when(day: dict) -> str:

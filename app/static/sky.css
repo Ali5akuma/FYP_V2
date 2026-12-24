@@ -1,0 +1,63 @@
+/* The sky scene, sun and moon facts, and the humidity section. */
+.sky { position: relative; height: 330px; overflow: hidden; color: #FFFFFF; background: #132049; }
+.sky-canvas { position: absolute; inset: 0; }
+.sky-canvas svg { display: block; }
+.sky-head { position: absolute; inset: 0 0 auto; display: flex; justify-content: space-between; gap: 1rem; padding: 1.1rem 1.25rem; text-shadow: 0 1px 6px rgba(7, 13, 34, 0.4); }
+.sky-temp { font-size: 3.3rem; font-weight: 300; line-height: 1; letter-spacing: -0.04em; }
+.sky-condition { margin-top: 0.35rem; font-size: 1rem; font-weight: 600; }
+.sky-feels { font-size: 0.86rem; }
+.sky-when { text-align: right; }
+.sky-phase { font-size: 1.3rem; font-weight: 650; }
+.sky-clock { font-size: 0.95rem; font-variant-numeric: tabular-nums; }
+/* On the land, between the sunrise and sunset labels. */
+.sky-story { position: absolute; left: 110px; right: 110px; bottom: 9px; text-align: center; font-size: 0.86rem; font-weight: 600; text-shadow: 0 1px 4px rgba(7, 13, 34, 0.6); }
+
+.sky-path { fill: none; stroke: #FFFFFF; stroke-opacity: 0.45; stroke-width: 2; stroke-dasharray: 2 7; stroke-linecap: round; }
+.sky-path-past { stroke-opacity: 0.85; stroke-dasharray: none; }
+.sky-tick { stroke: #FFFFFF; stroke-width: 2; stroke-linecap: round; }
+.sky-label { fill: #FFFFFF; font-family: var(--font-sans); font-size: 12px; font-weight: 600; }
+.sky-label-time { font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.sky-twinkle { animation: sky-twinkle 4s ease-in-out infinite; }
+.sky-twinkle:nth-of-type(odd) { animation-delay: -2s; }
+.sky-drift { animation: sky-drift 36s ease-in-out infinite alternate; }
+@keyframes sky-twinkle { 50% { opacity: 0.15; } }
+@keyframes sky-drift { from { transform: translateX(-22px); } to { transform: translateX(22px); } }
+
+.sky-facts { display: grid; grid-template-columns: repeat(6, 1fr); border-bottom: 1px solid var(--border); }
+.sky-facts > div { padding: 0.8rem 1.25rem; }
+.sky-facts dt { font-size: 0.76rem; color: var(--ink-secondary); }
+.sky-facts dd { font-size: 0.98rem; font-weight: 650; font-variant-numeric: tabular-nums; }
+.sky-note { font-size: 0.78rem; color: var(--ink-muted); }
+
+/* Humidity */
+.humid { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 1rem 1.75rem; align-items: center; }
+.humid-now { display: flex; align-items: center; gap: 1rem; }
+.humid-ring { position: relative; width: 104px; height: 104px; flex-shrink: 0; }
+.humid-ring circle { fill: none; stroke-width: 9; stroke: var(--bg-hover); }
+.humid-ring .humid-level { stroke: var(--wx-rain); stroke-linecap: round; }
+.humid-ring strong { position: absolute; inset: 0; display: grid; place-items: center; font-size: 1.45rem; font-weight: 700; letter-spacing: -0.03em; }
+.humid-word { font-size: 1.05rem; font-weight: 650; }
+.humid-facts { font-size: 0.84rem; color: var(--ink-secondary); }
+.humid-chart { position: relative; }
+.humid-chart svg { display: block; }
+.humid-chart text { font-family: var(--font-sans); font-size: 11px; fill: var(--ink-secondary); font-variant-numeric: tabular-nums; }
+.humid-area { fill: var(--wx-rain); opacity: 0.14; }
+.humid-line { fill: none; stroke: var(--wx-rain); stroke-width: 2.2; stroke-linejoin: round; }
+.humid-damp { fill: var(--sev-low-hex); opacity: 0.13; }
+.humid-dot { fill: var(--wx-rain); stroke: var(--bg-surface); stroke-width: 2; }
+.humid-read { min-height: 1.3em; margin-top: 0.3rem; font-size: 0.82rem; color: var(--ink-secondary); }
+.humid .weather-note, .humid > .weather-hint { grid-column: 1 / -1; margin: 0; }
+
+@media (max-width: 860px) {
+    .sky-facts { grid-template-columns: repeat(3, 1fr); }
+    .humid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 600px) {
+    .sky-head { padding: 1rem; }
+    .sky-temp { font-size: 2.8rem; }
+    .sky-facts > div { padding: 0.65rem 0.75rem; }
+    .sky-story { position: absolute; left: 82px; right: 82px; bottom: 7px; font-size: 0.74rem; line-height: 1.3; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .sky-twinkle, .sky-drift { animation: none; }
+}
