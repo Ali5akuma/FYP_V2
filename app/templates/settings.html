@@ -1,0 +1,158 @@
+{% extends "base.html" %}
+{% block title %}Settings — Crop Pulse{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/settings.css">{% endblock %}
+{% macro choice(field, value, current, title, note='') %}
+<label class="choice"><input type="radio" name="{{ field }}" value="{{ value }}"{{ ' checked' if value == current }}><span>{{ title }}{% if note %}<small>{{ note }}</small>{% endif %}</span></label>
+{% endmacro %}
+{% block content %}
+{% macro notice(name) %}
+{% if section == name and (error or message) %}
+<div class="alert {{ 'alert-error' if error else 'alert-info' }}" role="{{ 'alert' if error else 'status' }}">{{ error or message }}</div>
+{% endif %}
+{% endmacro %}
+<div class="settings-page">
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Settings</h1>
+        <p class="page-subtitle">Your account, units, alerts and fields.</p>
+    </div>
+</div>
+
+<div class="kpi-strip" id="overview">
+    <div class="kpi-cell"><span class="kpi-label">Fields</span><span class="kpi-value">{{ farms | length }}</span><span class="kpi-note">{{ total_area | area(user) }} in total</span></div>
+    <div class="kpi-cell"><span class="kpi-label">Fields under stress</span><span class="kpi-value">{{ stressed if judged else '—' }}</span><span class="kpi-note">{{ 'of ' ~ judged ~ ' judged so far' if judged else 'No picture since planting yet' }}</span></div>
+    <div class="kpi-cell"><span class="kpi-label">Last automatic check</span><span class="kpi-value">{{ last_check.strftime('%d %b, %H:%M') if last_check else '—' }}</span><span class="kpi-note">{{ 'Next: ' ~ next_check.strftime('%d %b, %H:%M') if auto_on else 'Switched off on this server' }}</span></div>
+    <div class="kpi-cell"><span class="kpi-label">Alert emails</span><span class="kpi-value">{{ 'Off' if not prefs.alerts_on else 'On' if mail_ready else 'Not ready' }}</span><span class="kpi-note">{{ 'You will not get emails' if not prefs.alerts_on else 'To ' ~ user.email if mail_ready else 'This server cannot send email yet' }}</span></div>
+</div>
+
+<section class="surface" id="account">
+    <div class="surface-header"><h2 class="surface-title">Account</h2>
+        <span class="provenance-tag">Member since {{ user.created_at.strftime('%b %Y') }}</span></div>
+    <div class="surface-body">
+        {{ notice('account') }}
+        <div class="settings-block">
+            <h3>Name</h3>
+            <p class="settings-hint">Shown in the app and in your emails. You sign in with your username, <strong>{{ user.username }}</strong>, which stays the same.</p>
+            <form method="post" action="/settings/name">
+                <div class="form-group"><label class="form-label" for="full_name">Full name</label>
+                    <input class="form-input" id="full_name" name="full_name" maxlength="80" autocomplete="name" value="{{ prefs.full_name }}" placeholder="{{ user.username }}"></div>
+                <button class="btn btn-primary btn-sm">Save name</button>
+            </form>
+        </div>
+        <div class="settings-block">
+            <h3>Email</h3>
+            <p class="settings-hint">Registered email: <strong>{{ user.email }}</strong>. Stress alerts go to this address, so check a new one carefully.</p>
+            <details><summary class="btn btn-secondary btn-sm">Change email</summary>
+            <form method="post" action="/settings/email" style="margin-top:0.9rem;">
+                <div class="form-group"><label class="form-label" for="email">New email address</label>
+                    <input class="form-input" type="email" id="email" name="email" maxlength="120" autocomplete="email" required></div>
+                <div class="form-group"><label class="form-label" for="email_password">Current password</label>
+                    <input class="form-input" type="password" id="email_password" name="password" autocomplete="current-password" required></div>
+                <button class="btn btn-primary btn-sm">Save email</button>
+            </form></details>
+        </div>
+        <div class="settings-block">
+            <h3>Password</h3>
+            <p class="settings-hint">Changing it signs you out on every other device.</p>
+            <details><summary class="btn btn-secondary btn-sm">Change password</summary>
+            <form method="post" action="/settings/password" style="margin-top:0.9rem;">
+                <input type="text" value="{{ user.username }}" autocomplete="username" hidden>
+                <div class="form-group"><label class="form-label" for="password">Current password</label>
+                    <input class="form-input" type="password" id="password" name="password" autocomplete="current-password" required></div>
+                <div class="form-group"><label class="form-label" for="new_password">New password (at least {{ min_password }} characters)</label>
+                    <input class="form-input" type="password" id="new_password" name="new_password" minlength="{{ min_password }}" autocomplete="new-password" required></div>
+                <div class="form-group"><label class="form-label" for="repeat_password">New password again</label>
+                    <input class="form-input" type="password" id="repeat_password" name="repeat_password" minlength="{{ min_password }}" autocomplete="new-password" required></div>
+                <button class="btn btn-primary btn-sm">Save password</button>
+            </form></details>
+        </div>
+    </div>
+</section>
+
+<section class="surface" id="preferences">
+    <div class="surface-header"><h2 class="surface-title">Preferences</h2></div>
+    <form class="surface-body" method="post" action="/settings/preferences">
+        {{ notice('preferences') }}
+        <div class="settings-block">
+            <h3 id="area-title">Area</h3>
+            <p class="settings-hint">1 acre = 8 kanal = 160 marla. A marla here is 272.25 square feet, the land-record size.</p>
+            <div class="choices" role="radiogroup" aria-labelledby="area-title">
+                {{ choice('area_unit', 'kanal', prefs.area_unit, area_units.kanal, 'e.g. 12 kanal 5 marla') }}
+                {{ choice('area_unit', 'acre', prefs.area_unit, area_units.acre, 'e.g. 1.5 acres') }}
+                {{ choice('area_unit', 'ha', prefs.area_unit, area_units.ha, 'e.g. 0.6 ha') }}
+            </div>
+        </div>
+        <div class="settings-block">
+            <h3 id="temp-title">Temperature</h3>
+            <div class="choices" role="radiogroup" aria-labelledby="temp-title" style="margin-top:0.6rem;">
+                {{ choice('temp_unit', 'C', prefs.temp_unit, 'Celsius (°C)') }}
+                {{ choice('temp_unit', 'F', prefs.temp_unit, 'Fahrenheit (°F)') }}
+            </div>
+        </div>
+        <div class="settings-block">
+            <h3 id="alert-title">Stress alerts</h3>
+            <p class="settings-hint">An email when stress appears in a field or gets clearly worse. Two clear pictures in a row must show it.{% if not mail_ready %} This server cannot send email yet, so nothing is sent until its owner sets that up.{% endif %}</p>
+            <label class="switch-row"><input type="checkbox" name="alerts_on" value="true"{{ ' checked' if prefs.alerts_on }}> Email me about crop stress</label>
+            <div class="choices" role="radiogroup" aria-labelledby="alert-title">
+                {{ choice('alert_level', 'early', prefs.alert_level, 'Early', 'From ' ~ levels.early ~ '% of the field. More emails.') }}
+                {{ choice('alert_level', 'normal', prefs.alert_level, 'Normal', 'From ' ~ levels.normal ~ '% of the field.') }}
+                {{ choice('alert_level', 'serious', prefs.alert_level, 'Only serious', 'From ' ~ levels.serious ~ '% of the field.') }}
+            </div>
+        </div>
+        <div class="settings-block">
+            <h3 id="map-title">Maps</h3>
+            <p class="settings-hint">The background every map opens with.</p>
+            <div class="choices" role="radiogroup" aria-labelledby="map-title">
+                {{ choice('map_base', 'sat', prefs.map_base, 'Satellite') }}
+                {{ choice('map_base', 'osm', prefs.map_base, 'Street') }}
+            </div>
+        </div>
+        <div class="settings-block">
+            <h3>When adding a field</h3>
+            <p class="settings-hint">Filled in for you on the Add Field page.</p>
+            <div class="form-grid-2">
+                <div class="form-group"><label class="form-label" for="home_province">Province</label>
+                    <select class="form-select" id="home_province" name="home_province">
+                        <option value="">No default</option>
+                        {% for p in provinces %}<option{{ ' selected' if p == prefs.home_province }}>{{ p }}</option>{% endfor %}
+                    </select></div>
+                <div class="form-group"><label class="form-label" for="usual_crop">Usual crop</label>
+                    <select class="form-select" id="usual_crop" name="usual_crop">
+                        <option value="">No default</option>
+                        {% for c in crops %}<option value="{{ c }}"{{ ' selected' if c == prefs.usual_crop }}>{{ c | capitalize }}</option>{% endfor %}
+                    </select></div>
+            </div>
+        </div>
+        <button class="btn btn-primary" style="margin-top:1.2rem;">Save preferences</button>
+    </form>
+</section>
+
+<section class="surface" id="fields">
+    <div class="surface-header"><h2 class="surface-title">Your fields</h2><a href="/farms/add" class="btn btn-secondary btn-sm">Add field</a></div>
+    {% if section == 'fields' and (error or message) %}<div style="padding:1rem 1.25rem 0;">{{ notice('fields') }}</div>{% endif %}
+    {% for farm in farms %}
+    <div class="field-row">
+        <form method="post" action="/settings/fields/{{ farm.id }}/rename">
+            <input class="form-input" name="name" value="{{ farm.name }}" maxlength="100" required aria-label="Name of field {{ farm.name }}">
+            <button class="btn btn-secondary btn-sm">Rename</button>
+        </form>
+        <span class="field-meta">{{ farm.crop_type | capitalize }} · {{ farm.area_ha | area(user) }}</span>
+        <span>
+            <a class="btn btn-ghost btn-sm" href="/farms/{{ farm.id }}">Open</a>
+            <button type="button" class="btn btn-ghost btn-sm btn-delete" onclick="document.getElementById('delete-{{ farm.id }}').showModal()">Delete</button>
+        </span>
+        <dialog class="confirm" id="delete-{{ farm.id }}" aria-labelledby="delete-title-{{ farm.id }}">
+            <h2 id="delete-title-{{ farm.id }}">Delete “{{ farm.name }}”?</h2>
+            <p>This removes the field, its boundary and all {{ farm.images | selectattr('status', 'equalto', 'DONE') | list | length }} health results. You cannot undo it.</p>
+            <div class="confirm-actions">
+                <form method="dialog"><button class="btn btn-secondary btn-sm" autofocus>Keep field</button></form>
+                <form method="post" action="/settings/fields/{{ farm.id }}/delete"><button class="btn btn-sm btn-danger">Delete field</button></form>
+            </div>
+        </dialog>
+    </div>
+    {% else %}
+    <div class="surface-body"><p class="settings-hint" style="margin:0;">You have not added a field yet.</p></div>
+    {% endfor %}
+</section>
+</div>
+{% endblock %}

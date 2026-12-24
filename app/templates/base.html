@@ -49,15 +49,19 @@
                     </svg>
                     Add Field
                 </a>
+                <a href="/settings" class="rail-link {% if request.url.path.startswith('/settings') %}active{% endif %}">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>
+                    Settings
+                </a>
             </nav>
 
             <div class="rail-footer">
-                <div class="operator-pill">
-                    <div class="operator-avatar">{{ user.username[:2] }}</div>
+                <a href="/settings#account" class="operator-pill" title="Account settings">
+                    <div class="operator-avatar">{{ user.display_name[:2] }}</div>
                     <div class="operator-info">
-                        <span class="operator-name">{{ user.username }}</span>
+                        <span class="operator-name">{{ user.display_name }}</span>
                     </div>
-                </div>
+                </a>
                 <a href="/api/auth/logout" class="signout-btn" title="Sign out" aria-label="Sign out">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                         <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
@@ -100,6 +104,10 @@
 {% endif %}
 
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    {% if user %}
+    <script>window.USER_PREFS = {{ {'area': user.prefs.area_unit, 'temp': user.prefs.temp_unit, 'base': user.prefs.map_base, 'province': user.prefs.home_province} | tojson }};</script>
+    <script src="/static/units.js"></script>
+    {% endif %}
     <script>
         function toggleSidebar(open) {
             const sb = document.getElementById('sidebar');

@@ -23,7 +23,7 @@
         </div>
         <h1 class="page-title">{{ farm.name }}</h1>
         <p class="page-subtitle">
-            {{ farm.crop_type | capitalize }} · {{ '%.1f' % farm.area_ha }} ha ({{ '%.0f' % (farm.area_ha * 2.47105) }} acres)
+            {{ farm.crop_type | capitalize }} · {{ farm.area_ha | area(user) }}
             {%- if acquisition and acquisition.acquisition_date %} · Satellite picture from {{ acquisition.acquisition_date.day }} {{ acquisition.acquisition_date.strftime('%b %Y') }}{% endif %}
         </p>
     </div>
@@ -34,6 +34,13 @@
 
 {% if land and land.level != 'farmland' %}
 {% with on_results = true %}{% include "_land_check.html" %}{% endwith %}
+{% endif %}
+
+{% if already_seen %}
+<div class="alert alert-info" role="status">There is no newer clear picture yet. This is the latest result. New pictures are checked automatically every day.</div>
+{% endif %}
+{% if previous_crop %}
+<div class="alert alert-info" role="status">This picture was taken before your planting date, so it shows the previous crop or bare soil. It is not used to judge your {{ farm.crop_type if farm.crop_type | lower != 'other' else 'crop' }}.</div>
 {% endif %}
 
 <section class="health health-{{ s.overall_level }}" aria-label="Crop health result">
@@ -75,7 +82,7 @@
                 <button type="button" class="seg-btn" id="res-osm" onclick="setResBase('osm')">Street</button>
             </div>
             <div class="segmented" role="group" aria-label="View">
-                <button type="button" class="seg-btn active" id="res-view-2d" onclick="setResViewMode('2d')">Flat</button>
+                <button type="button" class="seg-btn active" id="res-view-2d" onclick="setResViewMode('2d')">2D</button>
                 <button type="button" class="seg-btn" id="res-view-3d" onclick="setResViewMode('3d')">3D</button>
             </div>
             <label class="map-opacity">
@@ -184,7 +191,7 @@
         <h3>Satellite information</h3>
         <dl class="facts">
             <div><dt>Picture taken</dt><dd>{{ acquisition.acquisition_date.strftime('%Y-%m-%d') if acquisition and acquisition.acquisition_date else '—' }}</dd></div>
-            <div><dt>Cloud cover</dt><dd>{{ '%.1f%%' % acquisition.cloud_cover if acquisition and acquisition.cloud_cover is not none else '—' }}</dd></div>
+            <div><dt>Cloud cover (whole 110 km scene)</dt><dd>{{ '%.1f%%' % acquisition.cloud_cover if acquisition and acquisition.cloud_cover is not none else '—' }}</dd></div>
             <div><dt>Valid pixels</dt><dd>{{ '%.1f%%' % (observation.valid_pixel_ratio * 100) if observation.valid_pixel_ratio is not none else '—' }}</dd></div>
             <div><dt>NDVI anomalies</dt><dd>{{ ndvi_anomalous }}</dd></div>
             <div><dt>NDWI anomalies</dt><dd>{{ ndwi_anomalous }}</dd></div>
@@ -219,7 +226,7 @@
             <div class="table-wrap zone-scroll">
                 <table class="data-table" id="zone-table">
                     <thead>
-                        <tr><th>Zone</th><th>Area (ha)</th><th>NDVI</th><th>Greenness stress</th><th>NDWI</th><th>Moisture stress</th></tr>
+                        <tr><th>Zone</th><th>Area</th><th>NDVI</th><th>Greenness stress</th><th>NDWI</th><th>Moisture stress</th></tr>
                     </thead>
                     <tbody>
                         {% for zd in zone_data %}
@@ -228,7 +235,7 @@
                         {% set w_sev = zd.ndwi_stress.severity if zd.ndwi_stress else 'UNDETERMINED' %}
                         <tr class="clickable-row zone-row" data-code="{{ zd.zone.code }}" data-anomalous="{{ 'true' if is_any_anom else 'false' }}">
                             <td><button type="button" class="zone-link">{{ zd.zone.code }}</button></td>
-                            <td class="mono">{{ '%.2f' % zd.zone.area_ha }}</td>
+                            <td class="mono">{{ zd.zone.area_ha | area(user, 2) }}</td>
                             <td class="mono">{{ '%.3f' % zd.ndvi.mean if zd.ndvi and zd.ndvi.mean is not none else '—' }}</td>
                             <td><span class="severity-badge severity-{{ n_sev }}">{{ level_names[n_sev] }}</span></td>
                             <td class="mono">{{ '%.3f' % zd.ndwi.mean if zd.ndwi and zd.ndwi.mean is not none else '—' }}</td>
@@ -305,6 +312,8 @@ const boundaryLayer = L.geoJSON(boundary, {
     style: { color: '#FFFFFF', weight: 2.5, fillOpacity: 0 }
 }).addTo(map);
 
+if (PREFS.base === 'osm') setResBase('osm');
+
 let activeMode = 'overall';
 let currentOpacity = 0.62;
 let selectedCode = null;
@@ -341,7 +350,7 @@ function zoneStyle(zd) {
 function updateInspector(zd) {
     selectedCode = zd.zone.code;
     $('ins-code').textContent = 'Zone ' + zd.zone.code;
-    $('ins-area').textContent = fmt(zd.zone.area_ha, 2) + ' ha';
+    $('ins-area').textContent = Units.area(zd.zone.area_ha, 2);
     ['ndvi', 'ndwi'].forEach(key => {
         const stat = zd[key], stress = zd[key + '_stress'];
         const sev = severityOf(zd, key);

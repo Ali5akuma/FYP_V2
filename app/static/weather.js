@@ -55,7 +55,7 @@
 
     const has = v => typeof v === 'number' && isFinite(v);
     const whole = v => String(Math.round(v) + 0);
-    const degrees = v => has(v) ? whole(v) + '°C' : '—';
+    const degrees = v => has(v) ? whole(Units.temp(v)) + Units.tempUnit : '—';
     const percent = v => has(v) ? whole(v) + '%' : '—';
     const speed = v => has(v) ? whole(v) + ' km/h' : '—';
     const rain = v => has(v) ? (v >= 10 ? whole(v) : String(Math.round(v * 10) / 10)) + ' mm' : '—';
@@ -88,7 +88,7 @@
         notes.forEach(note => {
             const text = el('span');
             if (note.level === 'warning') add(text, el('strong', '', 'Take care: '));
-            text.appendChild(document.createTextNode(note.text));
+            text.appendChild(document.createTextNode(Units.tempText(note.text)));
             add(list, add(el('li', 'weather-note weather-note-' + note.level), icon(note.icon), text));
         });
         return add(el('div', 'weather-section'),
@@ -189,8 +189,8 @@
             put('line', { x1: x(todayIndex), x2: x(todayIndex), y1: 20, y2: R.bottom, class: 'wc-today-line' });
 
             // Temperature
-            const temps = days.flatMap(d => [d.temp_max, d.temp_min]).filter(has);
-            put('text', { x: left + 4, y: 40, class: 'wc-title' }, 'Temperature (°C)');
+            const temps = days.flatMap(d => [d.temp_max, d.temp_min]).filter(has).map(Units.temp);
+            put('text', { x: left + 4, y: 40, class: 'wc-title' }, 'Temperature (' + Units.tempUnit + ')');
             if (temps.length) {
                 const step = niceStep(Math.max(...temps) - Math.min(...temps), [2, 5, 10, 20]);
                 const lo = Math.floor(Math.min(...temps) / step) * step;
@@ -208,18 +208,18 @@
                     else if (run.length) { runs.push(run); run = []; }
                 });
                 if (run.length) runs.push(run);
-                const points = (r, key) => r.map(i => x(i) + ',' + y(days[i][key]));
+                const points = (r, key) => r.map(i => x(i) + ',' + y(Units.temp(days[i][key])));
                 runs.forEach(r => {
                     put('polygon', { points: points(r, 'temp_max').concat(points(r, 'temp_min').reverse()).join(' '), class: 'wc-band' });
                     ['temp_max', 'temp_min'].forEach(key => {
                         put('polyline', { points: points(r, key).join(' '), class: 'wc-temp' });
-                        r.forEach(i => put('circle', { cx: x(i), cy: y(days[i][key]), r: i === todayIndex ? 5 : 3, class: 'wc-dot' }));
+                        r.forEach(i => put('circle', { cx: x(i), cy: y(Units.temp(days[i][key])), r: i === todayIndex ? 5 : 3, class: 'wc-dot' }));
                     });
                 });
                 if (runs.length) {
                     const first = runs[0][0];
-                    put('text', { x: x(first) - 5, y: y(days[first].temp_max) - 9, class: 'wc-label' }, 'High');
-                    put('text', { x: x(first) - 5, y: y(days[first].temp_min) - 9, class: 'wc-label' }, 'Low');
+                    put('text', { x: x(first) - 5, y: y(Units.temp(days[first].temp_max)) - 9, class: 'wc-label' }, 'High');
+                    put('text', { x: x(first) - 5, y: y(Units.temp(days[first].temp_min)) - 9, class: 'wc-label' }, 'Low');
                 }
             }
 

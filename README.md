@@ -10,7 +10,7 @@ A web application that uses **Sentinel-2 satellite imagery** to monitor crop hea
 Users register an account and add farms by drawing a polygon boundary on an interactive map or uploading a GeoJSON file. The system computes the farm area from the geometry (supports 1–1,000 hectares).
 
 ### 2. Satellite Data Acquisition
-When analysis is triggered, the system queries the **Microsoft Planetary Computer STAC API** to find recent Sentinel-2 L2A scenes covering the farm boundary. It filters for low cloud cover (<20%) and selects the most recent scene. Only the pixels covering the farm area are downloaded (windowed reads), not the full 110km tile, keeping downloads fast (~12 seconds for 4 bands).
+The system queries the **Microsoft Planetary Computer STAC API** for Sentinel-2 L2A scenes covering the farm boundary. It reads the small cloud layer first and uses a picture only if at least 70% of the field itself is clear (the cloud figure for the whole 110 km scene says little about one field). Only the pixels covering the farm area are downloaded (windowed reads), not the full 110km tile, keeping downloads fast (~12 seconds for 4 bands).
 
 **Bands downloaded:**
 | Band | Name | Resolution | Purpose |
@@ -24,6 +24,7 @@ When analysis is triggered, the system queries the **Microsoft Planetary Compute
 
 ### 3. Geospatial Processing
 - **Cloud masking** using the SCL band (excludes clouds, shadows, water, snow, defective pixels)
+- **Reflectance offset** of 1000 is removed (ESA adds it since January 2022; without this NDVI is far too low)
 - **NDVI** = (B08 - B04) / (B08 + B04) — measures vegetation vigor
 - **NDWI** = (B08 - B11) / (B08 + B11) — measures vegetation water content
 - **Zone generation** — a 100m x 100m grid is intersected with the farm boundary; small slivers are merged into neighbors
@@ -31,7 +32,7 @@ When analysis is triggered, the system queries the **Microsoft Planetary Compute
 
 ### 4. Stress Detection
 A rule-based classification system evaluates each zone:
-- **Historical baseline** — z-score computed against the zone's prior observations (mean & std)
+- **Historical baseline** — z-score computed against the zone's readings on earlier picture dates (mean & std). Pictures from before the planting date show the previous crop and are left out
 - **Within-field comparison** — relative deviation from the field-wide median
 - **Severity levels:** NO_STRESS, LOW, MODERATE, HIGH, UNDETERMINED
 - With fewer than 3 prior observations, baselines are marked INSUFFICIENT and only within-field comparison is used
@@ -50,8 +51,29 @@ Each farm page shows where the field is (province, city or district, nearest kno
 - The server sends only the field's approximate location (rounded to about 100 m), and caches replies for 30 minutes.
 - Place names come from [OpenStreetMap](https://www.openstreetmap.org/copyright) through its public Nominatim service (one request per second at most, credit link required). Each field is looked up once and saved in the database. Set `GEOCODER_USER_AGENT` to identify your deployment.
 
-### 7. Place Search
+### 7. Automatic Checks and Alerts
+A background thread inside the app does this on the server, with no page open (`app/services/scheduler.py`):
+- **Backfill:** when a field is saved, all usable pictures of the past 90 days are analysed, oldest first. Fields saved before this feature are backfilled once too, and their old results are replaced by corrected ones.
+- **Daily check** at 03:00 UTC (08:00 in Pakistan): looks for new picture dates and analyses only those. A check missed while the server was off runs when it is back.
+- **No duplicates:** the `field_images` table has a unique key on field and picture date. Skipped pictures are kept there with the reason, shown under "Past health checks".
+- **Failures** are logged and retried after 1, 6 and 24 hours, then given up. Work cut off by a restart is picked up again.
+- **E-mail alerts** go out when moderate or high stress newly covers 20% of the field, or grows by 20 more points. Two pictures in a row must show it, because haze can spoil one. It counts as new again after falling below 10%. A backfill never sends e-mail, and ripening or harvest can still look like stress.
+- Run exactly **one** app process: the thread and its lock live inside it.
+
+To send e-mail set `SMTP_USER` and `SMTP_PASSWORD` (for Gmail, an [app password](https://myaccount.google.com/apppasswords)). Without them alerts are recorded, and dropped after 3 days.
+
+### 8. Place Search
 The Add Field page finds villages, towns, cities and districts in Pakistan by name, in English or Urdu, and copes with small spelling mistakes. It uses [Photon](https://photon.komoot.io/), a free search service built on OpenStreetMap, through the app's own server. Villages missing from OpenStreetMap can be reached by pasting a position such as `32.3355, 72.8392`. The public Photon service is for fair, light use; set `PLACE_SEARCH_URL` to your own copy for heavy traffic.
+
+### 9. Settings
+Each user has a Settings page with an overview, and can change:
+- **Account:** full name (the username used to sign in stays), e-mail (needs the current password) and password (signs out every other device).
+- **Units:** hectares, acres, or kanal and marla (1 marla = 272.25 sq ft, 20 marla = 1 kanal, 8 kanal = 1 acre); °C or °F. The database and the CSV export always use hectares.
+- **Stress alerts:** on or off, and how early: from 10%, 20% or 40% of the field. These scale the `ALERT_*` limits below.
+- **Defaults:** map background, province and usual crop.
+- **Fields:** rename, or delete for good with all results.
+
+These are kept in the `user_settings` table (`app/routers/settings.py`), which is created on start.
 
 ---
 
@@ -87,7 +109,10 @@ fyp/
 │   │   ├── farms.py          # Add farm, farm detail, field weather, boundary validation
 │   │   └── analysis.py       # Run analysis pipeline, view results
 │   ├── services/
-│   │   ├── satellite.py      # STAC search, windowed band download
+│   │   ├── pipeline.py       # Analyses one picture; shared by the button and automatic checks
+│   │   ├── scheduler.py      # Backfill and daily check
+│   │   ├── alerts.py         # Stress e-mails
+│   │   ├── satellite.py      # STAC search, windowed band reads
 │   │   ├── geospatial.py     # NDVI/NDWI, zone generation, zone stats
 │   │   ├── stress.py         # Rule-based stress detection
 │   │   ├── land_check.py     # Is the boundary farmland?
@@ -165,7 +190,7 @@ The server starts at **http://localhost:8000** with hot-reload enabled.
 2. **Register** a new account (any username/email/password)
 3. **Add a Farm:**
    - Enter a farm name, select a crop type, and set a planting date
-   - Either **draw a polygon** on the map using the draw tool, or **upload** the included `demo_boundary.geojson` file (a ~200ha area near Multan, Punjab, Pakistan — good Sentinel-2 coverage)
+   - Either press **Draw field** under the map and tap the corners (there is a **Full screen** button), or **upload** the included `demo_boundary.geojson` file (a ~200ha area near Multan, Punjab, Pakistan — good Sentinel-2 coverage)
 4. **Run Analysis** — click the "Check crop health" button on the farm detail page
    - The system searches for recent cloud-free Sentinel-2 imagery
    - Downloads the relevant bands (takes ~12 seconds)
@@ -181,12 +206,19 @@ Key settings in `app/config.py` (can be overridden via environment variables):
 
 | Setting | Default | Description |
 |---------|---------|-------------|
-| `DEFAULT_SEARCH_DAYS` | 30 | How many days back to search for scenes |
-| `MAX_CLOUD_COVER` | 20 | Maximum cloud cover percentage |
+| `DEFAULT_SEARCH_DAYS` | 30 | How many days back the "Check crop health" button looks |
+| `MIN_CLEAR_RATIO` | 0.70 | Share of the field that must be free of cloud |
+| `AUTO_ANALYSIS_ENABLED` | true | Backfill, daily check and alert e-mails |
+| `BACKFILL_DAYS` | 90 | How far back a new field is analysed |
+| `DAILY_CHECK_HOUR_UTC` | 3 | Hour of the daily check |
+| `ALERT_START_SHARE` / `ALERT_WORSE_BY` / `ALERT_CLEAR_SHARE` | 0.20 / 0.20 / 0.10 | Alert limits, as shares of the field |
+| `ALERT_CONFIRM_PICTURES` | 2 | Pictures in a row that must show the stress (1 = sooner, more false alarms) |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | Gmail, 587 | E-mail account for alerts |
+| `PUBLIC_URL` | empty | Site address for the link in alerts |
 | `ZONE_CELL_SIZE_M` | 100 | Zone grid cell size in meters |
 | `Z_SCORE_THRESHOLD` | -1.5 | Z-score below which a zone is flagged |
 | `RELATIVE_DEVIATION_THRESHOLD` | -0.15 | Relative deviation threshold |
-| `BASELINE_MIN_SAMPLES` | 3 | Minimum observations for baseline |
+| `MIN_BASELINE_SAMPLES` | 3 | Minimum observations for baseline |
 
 ---
 

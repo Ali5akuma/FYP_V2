@@ -22,6 +22,10 @@ def verify_password(plain: str, hashed: str) -> bool:
     return pwd_context.verify(plain, hashed)
 
 
+def session_token(user: User) -> str:
+    return create_access_token({"sub": str(user.id), "v": user.prefs.session_version})
+
+
 def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -> str:
     to_encode = data.copy()
     expire = datetime.utcnow() + (expires_delta or timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES))
@@ -44,7 +48,10 @@ def get_current_user_optional(
             return None
     except JWTError:
         return None
-    return db.query(User).filter(User.id == int(user_id)).first()
+    user = db.query(User).filter(User.id == int(user_id)).first()
+    if user and payload.get("v", 0) != user.prefs.session_version:  # the password was changed since
+        return None
+    return user
 
 
 def get_current_user(

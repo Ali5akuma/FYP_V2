@@ -1,15 +1,19 @@
 from fastapi import APIRouter, Depends, HTTPException, Request, Form
 from fastapi.responses import RedirectResponse, HTMLResponse
-from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.database import get_db
 from app.models import User
-from app.auth import hash_password, verify_password, create_access_token, get_current_user_optional
+from app.templating import templates
+from app.auth import hash_password, verify_password, session_token, get_current_user_optional
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
-templates = Jinja2Templates(directory="app/templates")
+
+
+def set_session_cookie(response, user: User) -> None:
+    response.set_cookie("access_token", session_token(user), httponly=True, secure=settings.COOKIE_SECURE,
+                        samesite="lax", max_age=86400, path="/")
 
 
 @router.get("/register", response_class=HTMLResponse)
@@ -37,9 +41,8 @@ def register(
     db.add(user)
     db.commit()
     db.refresh(user)
-    token = create_access_token({"sub": str(user.id)})
     response = RedirectResponse("/", status_code=302)
-    response.set_cookie("access_token", token, httponly=True, secure=settings.COOKIE_SECURE, samesite="lax", max_age=86400, path="/")
+    set_session_cookie(response, user)
     return response
 
 
@@ -64,9 +67,8 @@ def login(
             {"request": request, "error": "Invalid credentials"},
             status_code=400,
         )
-    token = create_access_token({"sub": str(user.id)})
     response = RedirectResponse("/", status_code=302)
-    response.set_cookie("access_token", token, httponly=True, secure=settings.COOKIE_SECURE, samesite="lax", max_age=86400, path="/")
+    set_session_cookie(response, user)
     return response
 
 

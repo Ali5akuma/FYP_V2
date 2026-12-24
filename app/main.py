@@ -1,5 +1,6 @@
 import logging
 import tempfile
+from contextlib import asynccontextmanager
 import time
 from sqlalchemy import text
 from fastapi import HTTPException
@@ -7,24 +8,32 @@ from app.config import settings
 from fastapi import FastAPI, Request, Depends
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
-from fastapi.templating import Jinja2Templates
 
 from app.database import engine, Base, get_db
 from app.models import Farm
 from app.auth import get_current_user_optional
-from app.routers import auth, farms, analysis
+from app.routers import auth, farms, analysis, settings as settings_page
+from app.services import scheduler
+from app.templating import templates
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")
 
 Base.metadata.create_all(bind=engine)
 
-app = FastAPI(title="Crop Pulse", version="0.3.0")
+
+@asynccontextmanager
+async def lifespan(app):
+    scheduler.start()
+    yield
+    scheduler.stop()
+
+
+app = FastAPI(title="Crop Pulse", version="0.4.0", lifespan=lifespan)
 app.mount("/static", StaticFiles(directory="app/static"), name="static")
 app.include_router(auth.router)
 app.include_router(farms.router)
 app.include_router(analysis.router)
-
-templates = Jinja2Templates(directory="app/templates")
+app.include_router(settings_page.router)
 
 
 @app.get("/", response_class=HTMLResponse)

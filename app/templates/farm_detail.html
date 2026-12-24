@@ -17,7 +17,7 @@
             <h1 class="page-title">{{ farm.name }}</h1>
             <span class="pill">{{ farm.crop_type }}</span>
         </div>
-        <p class="page-subtitle">{{ '%.1f' % farm.area_ha }} ha ({{ '%.0f' % (farm.area_ha * 2.47105) }} acres) · Planted {{ farm.planting_date }}</p>
+        <p class="page-subtitle">{{ farm.area_ha | area(user) }} · Planted {{ farm.planting_date }}</p>
     </div>
 
     <div class="header-actions">
@@ -110,35 +110,41 @@
     <div class="surface-header">
         <div>
             <div class="surface-title">Past health checks</div>
+            {% set auto = farm.schedule %}
+            <div class="surface-caption">
+                {%- if not auto_on %}Automatic checks are switched off.
+                {%- elif auto and auto.on_hold %}Automatic checks are on hold until you confirm that this is a crop field.
+                {%- elif auto and auto.last_error %}{{ auto.last_error }} It will be tried again automatically.
+                {%- elif not auto or not auto.backfilled_at %}Getting the satellite pictures of the past {{ backfill_days }} days. This can take several minutes, and you can close this page.
+                {%- else %}New pictures are checked automatically every day. Last check: {{ auto.last_checked_at.day }} {{ auto.last_checked_at.strftime('%b %Y') }}.
+                {%- endif -%}
+            </div>
         </div>
     </div>
-    {% if farm.acquisitions %}
+    {% if farm.images %}
     <div class="table-wrap">
         <table class="data-table">
             <thead>
                 <tr>
-                    <th>Checked on</th>
-                    <th class="wide-only">Satellite picture</th>
+                    <th>Satellite picture</th>
                     <th>Result</th>
                     <th></th>
                 </tr>
             </thead>
             <tbody>
-                {% for acq in farm.acquisitions | reverse %}
+                {% for image in farm.images %}
                 <tr>
-                    <td class="mono">{{ acq.created_at.strftime('%Y-%m-%d %H:%M') if acq.created_at else '—' }}</td>
-                    <td class="mono wide-only" title="{{ acq.scene_id }}">{{ acq.acquisition_date.strftime('%Y-%m-%d') if acq.acquisition_date else '—' }}</td>
+                    <td class="mono">{{ image.image_date }}</td>
                     <td>
-                        <span class="severity-badge severity-{{ acq.status }}" title="{{ acq.outcome or '' }}">
-                            {%- if acq.status == 'COMPLETED' %}Done
-                            {%- elif acq.scene_id == 'NO_SCENES' %}No clear picture found
-                            {%- elif acq.status == 'FAILED' %}Did not finish, try again
-                            {%- else %}In progress{% endif -%}
+                        <span class="severity-badge severity-{{ {'DONE': 'COMPLETED', 'GAVE_UP': 'FAILED', 'FAILED': 'PENDING', 'RUNNING': 'PENDING'}.get(image.status, 'UNDETERMINED') }}">
+                            {{- {'DONE': 'Done', 'SKIPPED': 'Skipped', 'FAILED': 'Will try again', 'GAVE_UP': 'Did not finish'}.get(image.status, 'In progress') -}}
                         </span>
+                        {% if image.reason %}<div class="surface-caption">{{ image.reason }}</div>{% endif %}
+                        {% if image.status == 'DONE' and planted and image.image_date < planted %}<div class="surface-caption">Before planting</div>{% endif %}
                     </td>
                     <td style="text-align:right;">
-                        {% if acq.status == 'COMPLETED' and acq.observations %}
-                            <a href="/analysis/{{ farm.id }}/results?obs_id={{ acq.observations[0].id }}" class="btn btn-secondary btn-sm">See result</a>
+                        {% if image.status == 'DONE' %}
+                            <a href="/analysis/{{ farm.id }}/results?obs_id={{ image.observation_id }}" class="btn btn-secondary btn-sm">See result</a>
                         {% endif %}
                     </td>
                 </tr>
@@ -181,6 +187,8 @@ const layer = L.geoJSON(boundary, {
     style: { color: '#FFFFFF', weight: 2.5, fillColor: '#2F8F5B', fillOpacity: 0.2 }
 }).addTo(map);
 map.fitBounds(layer.getBounds(), { padding: [36, 36] });
+
+if (PREFS.base === 'osm') setDetailBase('osm');
 
 function setDetailBase(mode) {
     if (mode === 'sat') {

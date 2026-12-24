@@ -6,9 +6,8 @@ from fastapi.testclient import TestClient
 from app.config import settings
 from app.database import SessionLocal
 from app.main import app
-from app.models import Acquisition, LandCheck
-from app.routers import analysis
-from app.services import land_check
+from app.models import LandCheck
+from app.services import land_check, satellite
 from app.services.land_check import BUILT, CROP, FLOODED, GRASS, TREES
 
 ESA, IO = land_check.MAPS
@@ -58,7 +57,8 @@ def test_unavailable_when_both_maps_fail(monkeypatch):
 def farm(monkeypatch, request):
     """A signed-in client and its new farm; satellite search is stubbed to find nothing."""
     monkeypatch.setattr(settings, "LAND_CHECK_ENABLED", True)
-    monkeypatch.setattr(analysis.satellite, "search_scenes", lambda *_: [])
+    searched.clear()
+    monkeypatch.setattr(satellite, "search_images", lambda *_: searched.append(1) or {})
     name = request.node.name[:40]
     client = TestClient(app)
     client.follow_redirects = False
@@ -68,9 +68,7 @@ def farm(monkeypatch, request):
     return client, int(r.headers["location"].rsplit("/", 1)[1])
 
 
-def searches(farm_id):
-    with SessionLocal() as db:
-        return db.query(Acquisition).filter(Acquisition.farm_id == farm_id).count()
+searched = []
 
 
 def test_grass_is_stopped_until_confirmed(farm, monkeypatch):
@@ -78,15 +76,15 @@ def test_grass_is_stopped_until_confirmed(farm, monkeypatch):
     calls = use_maps(monkeypatch, {GRASS: .95, CROP: .05}, {GRASS: 1.0})
     r = client.post(f"/analysis/{fid}/run")
     assert (r.status_code, r.headers["location"]) == (303, f"/farms/{fid}?land=stopped")
-    assert searches(fid) == 0  # nothing was analysed
+    assert len(searched) == 0  # nothing was analysed
     page = client.get(r.headers["location"]).text
     assert "The analysis was not run." in page and "mostly grass or scrub" in page
     assert "The analysis was not run." not in client.get(f"/farms/{fid}").text
 
     assert client.post(f"/analysis/{fid}/run", data={"confirm_field": "true"}).status_code == 404  # no scenes found
-    assert searches(fid) == 1
+    assert len(searched) == 1
     client.post(f"/analysis/{fid}/run")  # the answer is remembered
-    assert searches(fid) == 2
+    assert len(searched) == 2
     assert "You confirmed this is a field" in client.get(f"/farms/{fid}").text
     assert len(calls) == 2  # both maps read once
 
@@ -97,7 +95,7 @@ def test_other_land_is_not_stopped(farm, monkeypatch, esa, io):
     client, fid = farm
     use_maps(monkeypatch, esa, io)
     assert client.post(f"/analysis/{fid}/run").status_code == 404
-    assert searches(fid) == 1
+    assert len(searched) == 1
 
 
 def test_failed_check_is_retried(farm, monkeypatch):

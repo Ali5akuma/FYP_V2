@@ -4,8 +4,8 @@
 {% set ns = namespace(total_area=0.0, completed_scans=0) %}
 {% for f in farms %}
     {% set ns.total_area = ns.total_area + (f.area_ha or 0) %}
-    {% for acq in f.acquisitions %}
-        {% if acq.status == 'COMPLETED' %}
+    {% for image in f.images %}
+        {% if image.status == 'DONE' %}
             {% set ns.completed_scans = ns.completed_scans + 1 %}
         {% endif %}
     {% endfor %}
@@ -31,7 +31,7 @@
     </div>
     <div class="kpi-cell">
         <span class="kpi-label">Total area</span>
-        <span class="kpi-value">{{ '%.1f' % ns.total_area }} <span style="font-size:0.9rem; font-weight:500;">ha</span></span>
+        <span class="kpi-value">{{ ns.total_area | area(user) }}</span>
     </div>
     <div class="kpi-cell">
         <span class="kpi-label">Health checks done</span>
@@ -83,7 +83,7 @@
             </thead>
             <tbody>
                 {% for farm in farms %}
-                {% set latest_acq = (farm.acquisitions | last) if farm.acquisitions else None %}
+                {% set checked = farm.images | selectattr('status', 'equalto', 'DONE') | first %}
                 <tr class="clickable-row parcel-row"
                     data-search="{{ (farm.name ~ ' ' ~ farm.crop_type) | lower }}"
                     onclick="if(!event.target.closest('a')) location.href='/farms/{{ farm.id }}'">
@@ -91,11 +91,11 @@
                         <div style="font-weight:600; color:var(--ink-primary);">{{ farm.name }}</div>
                     </td>
                     <td class="wide-only"><span class="pill">{{ farm.crop_type }}</span></td>
-                    <td class="mono wide-only">{{ '%.1f' % farm.area_ha }} ha</td>
+                    <td class="mono wide-only">{{ farm.area_ha | area(user) }}</td>
                     <td class="mono wide-only" style="color:var(--ink-secondary);">{{ farm.planting_date }}</td>
                     <td>
-                        {% if latest_acq %}
-                            <span class="severity-badge severity-{{ latest_acq.status }}">{{ {'COMPLETED': 'Done', 'FAILED': 'Did not finish'}.get(latest_acq.status, 'In progress') }}</span>
+                        {% if checked %}
+                            <span class="severity-badge severity-COMPLETED">{{ checked.image_date.day }} {{ checked.image_date.strftime('%b %Y') }}</span>
                         {% else %}
                             <span class="severity-badge severity-UNDETERMINED">Not checked yet</span>
                         {% endif %}
@@ -141,7 +141,7 @@ const portfolioFarms = [
         id: {{ farm.id }},
         name: {{ farm.name | tojson }},
         crop: {{ farm.crop_type | tojson }},
-        area: {{ farm.area_ha | round(2) }},
+        area: {{ farm.area_ha }},
         boundary: {{ farm.boundary_geojson | safe }}
     }{% if not loop.last %},{% endif %}
     {% endfor %}
@@ -169,10 +169,11 @@ portfolioFarms.forEach(f => {
                 fillOpacity: 0.32
             }
         });
-        layer.bindTooltip(
-            '<strong>' + f.name + '</strong><br><span>' + f.crop + ' · ' + f.area.toFixed(2) + ' ha</span>',
-            { sticky: true }
-        );
+        const label = document.createElement('div'); // names are typed by people, so never as HTML
+        const title = document.createElement('strong');
+        title.textContent = f.name;
+        label.append(title, document.createElement('br'), f.crop + ' · ' + Units.area(f.area));
+        layer.bindTooltip(label, { sticky: true });
         layer.on('mouseover', () => layer.setStyle({ fillOpacity: 0.52, weight: 3 }));
         layer.on('mouseout', () => layer.setStyle({ fillOpacity: 0.32, weight: 2.2 }));
         layer.on('click', () => { location.href = '/farms/' + f.id; });
@@ -183,6 +184,8 @@ portfolioFarms.forEach(f => {
 if (group.getLayers().length > 0) {
     pMap.fitBounds(group.getBounds(), { padding: [36, 36], maxZoom: 15 });
 }
+
+if (PREFS.base === 'osm') setPortfolioBase('map');
 
 function setPortfolioBase(mode) {
     if (mode === 'sat') {
